@@ -1,0 +1,390 @@
+{
+  "report_version": "split-comparison-v1",
+  "protocol": {
+    "task": "product_prediction",
+    "model": "ProductTransformer",
+    "shared_budget": {
+      "max_examples_per_split": 5000,
+      "epochs": 3,
+      "batch_size": 32,
+      "width": 128,
+      "layers": 2,
+      "heads": 4,
+      "seed": 42
+    },
+    "model_metadata": {},
+    "note": "The same small budget is used on each split type; low absolute accuracy reflects the small local budget."
+  },
+  "splits": {
+    "random": {
+      "mode": "random",
+      "path": "data\\splits\\ord-full-v1",
+      "counts": {
+        "train": 982307,
+        "validation": 60863,
+        "test": 58563
+      },
+      "strict_split_groups": null,
+      "source_group_leakage": null,
+      "scaffold_leakage": null,
+      "temporal_policy": null,
+      "grouping": null,
+      "revision": "5274485bd65df23794517aef6a3f6e0ac982a8ce",
+      "cross_split_inputs_removed": 186506,
+      "manifest_file": "data\\splits\\ord-full-v1\\manifest.json"
+    },
+    "scaffold": {
+      "mode": "scaffold",
+      "path": "data\\splits\\ord-full-scaffold-v1",
+      "counts": {
+        "train": 905130,
+        "validation": 89848,
+        "test": 106755
+      },
+      "strict_split_groups": {
+        "test": 24135,
+        "train": 191530,
+        "validation": 23797
+      },
+      "source_group_leakage": 58418,
+      "scaffold_leakage": 0,
+      "temporal_policy": null,
+      "grouping": "product Murcko scaffold",
+      "revision": "5274485bd65df23794517aef6a3f6e0ac982a8ce",
+      "cross_split_inputs_removed": null,
+      "manifest_file": "data\\splits\\ord-full-scaffold-v1\\manifest.json"
+    },
+    "source": {
+      "mode": "source",
+      "path": "data\\splits\\ord-full-source-v1",
+      "counts": {
+        "train": 1100882,
+        "validation": 678,
+        "test": 173
+      },
+      "strict_split_groups": {
+        "test": 1,
+        "train": 29,
+        "validation": 4
+      },
+      "source_group_leakage": 0,
+      "scaffold_leakage": null,
+      "temporal_policy": null,
+      "grouping": "ORD dataset connected components",
+      "revision": "5274485bd65df23794517aef6a3f6e0ac982a8ce",
+      "cross_split_inputs_removed": null,
+      "manifest_file": "data\\splits\\ord-full-source-v1\\manifest.json"
+    },
+    "temporal": {
+      "mode": "temporal",
+      "path": "data\\splits\\ord-full-temporal-v1",
+      "counts": {
+        "train": 892593,
+        "validation": 117786,
+        "test": 91354
+      },
+      "strict_split_groups": {
+        "test": 5416,
+        "train": 121394,
+        "validation": 7086
+      },
+      "source_group_leakage": 0,
+      "scaffold_leakage": null,
+      "temporal_policy": {
+        "dated_rows": 845249,
+        "test_years": [
+          2015,
+          2016
+        ],
+        "total_rows": 1101733,
+        "undated_groups": "train",
+        "validation_years": [
+          2013,
+          2014
+        ]
+      },
+      "grouping": "source group assigned by earliest release year parsed from ORD dataset name",
+      "revision": "5274485bd65df23794517aef6a3f6e0ac982a8ce",
+      "cross_split_inputs_removed": null,
+      "manifest_file": "data\\splits\\ord-full-temporal-v1\\manifest.json"
+    }
+  },
+  "experiments": {
+    "random": {
+      "experiment": "experiments\\split-comparison-random",
+      "run_id": "9955f35856ee4c4287483af42afca95a",
+      "parameters": 990523,
+      "best_epoch": 3,
+      "best_validation_loss": 1.2939017725738031,
+      "test_evaluation": {
+        "loss": 1.3085405382762119,
+        "count": 300,
+        "top1": 0.0,
+        "valid": 0.04,
+        "exact_matches": 0,
+        "valid_count": 12,
+        "topk": 0.0,
+        "topk_matches": 0,
+        "beam_size": 1
+      },
+      "report_test": {
+        "count": 100,
+        "top1": {
+          "point": {
+            "count": 100,
+            "count_true": 0,
+            "rate": 0.0
+          },
+          "confidence": 0.95,
+          "n_boot": 500,
+          "intervals": {
+            "count": [
+              100.0,
+              100.0
+            ],
+            "count_true": [
+              0.0,
+              0.0
+            ],
+            "rate": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "valid": {
+          "point": {
+            "count": 100,
+            "count_true": 2,
+            "rate": 0.02
+          },
+          "confidence": 0.95,
+          "n_boot": 500,
+          "intervals": {
+            "count": [
+              100.0,
+              100.0
+            ],
+            "count_true": [
+              0.0,
+              5.0
+            ],
+            "rate": [
+              0.0,
+              0.05
+            ]
+          }
+        },
+        "dataset_version": "5274485bd65df23794517aef6a3f6e0ac982a8ce:test:3101a2306478",
+        "model_version": "9955f35856ee4c4287483af42afca95a"
+      }
+    },
+    "scaffold": {
+      "experiment": "experiments\\split-comparison-scaffold",
+      "run_id": "6cea4cc311184b19aea32feb765b4c88",
+      "parameters": 991808,
+      "best_epoch": 3,
+      "best_validation_loss": 1.3176566112920693,
+      "test_evaluation": {
+        "loss": 1.3156292784775465,
+        "count": 300,
+        "top1": 0.0,
+        "valid": 0.15333333333333332,
+        "exact_matches": 0,
+        "valid_count": 46,
+        "topk": 0.0,
+        "topk_matches": 0,
+        "beam_size": 1
+      },
+      "report_test": {
+        "count": 100,
+        "top1": {
+          "point": {
+            "count": 100,
+            "count_true": 0,
+            "rate": 0.0
+          },
+          "confidence": 0.95,
+          "n_boot": 500,
+          "intervals": {
+            "count": [
+              100.0,
+              100.0
+            ],
+            "count_true": [
+              0.0,
+              0.0
+            ],
+            "rate": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "valid": {
+          "point": {
+            "count": 100,
+            "count_true": 17,
+            "rate": 0.17
+          },
+          "confidence": 0.95,
+          "n_boot": 500,
+          "intervals": {
+            "count": [
+              100.0,
+              100.0
+            ],
+            "count_true": [
+              10.0,
+              24.0
+            ],
+            "rate": [
+              0.1,
+              0.24
+            ]
+          }
+        },
+        "dataset_version": "5274485bd65df23794517aef6a3f6e0ac982a8ce:test:0120f41dd746",
+        "model_version": "6cea4cc311184b19aea32feb765b4c88"
+      }
+    },
+    "source": {
+      "experiment": "experiments\\split-comparison-source",
+      "run_id": "f614dabeb2e0408f9c5e2d5f7afd8b8c",
+      "parameters": 990780,
+      "best_epoch": 3,
+      "best_validation_loss": 1.0177059280775058,
+      "test_evaluation": {
+        "loss": 1.4341775009362188,
+        "count": 173,
+        "top1": 0.0,
+        "valid": 0.03468208092485549,
+        "exact_matches": 0,
+        "valid_count": 6,
+        "topk": 0.0,
+        "topk_matches": 0,
+        "beam_size": 1
+      },
+      "report_test": {
+        "count": 100,
+        "top1": {
+          "point": {
+            "count": 100,
+            "count_true": 0,
+            "rate": 0.0
+          },
+          "confidence": 0.95,
+          "n_boot": 500,
+          "intervals": {
+            "count": [
+              100.0,
+              100.0
+            ],
+            "count_true": [
+              0.0,
+              0.0
+            ],
+            "rate": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "valid": {
+          "point": {
+            "count": 100,
+            "count_true": 1,
+            "rate": 0.01
+          },
+          "confidence": 0.95,
+          "n_boot": 500,
+          "intervals": {
+            "count": [
+              100.0,
+              100.0
+            ],
+            "count_true": [
+              0.0,
+              3.0
+            ],
+            "rate": [
+              0.0,
+              0.03
+            ]
+          }
+        },
+        "dataset_version": "5274485bd65df23794517aef6a3f6e0ac982a8ce:test:6d8e47010192",
+        "model_version": "f614dabeb2e0408f9c5e2d5f7afd8b8c"
+      }
+    },
+    "temporal": {
+      "experiment": "experiments\\split-comparison-temporal",
+      "run_id": "f9dae6299cd94b4bab7af737eb5f11fc",
+      "parameters": 991037,
+      "best_epoch": 3,
+      "best_validation_loss": 1.318604874255134,
+      "test_evaluation": {
+        "loss": 1.3212334824538488,
+        "count": 300,
+        "top1": 0.0,
+        "valid": 0.08666666666666667,
+        "exact_matches": 0,
+        "valid_count": 26,
+        "topk": 0.0,
+        "topk_matches": 0,
+        "beam_size": 1
+      },
+      "report_test": {
+        "count": 100,
+        "top1": {
+          "point": {
+            "count": 100,
+            "count_true": 0,
+            "rate": 0.0
+          },
+          "confidence": 0.95,
+          "n_boot": 500,
+          "intervals": {
+            "count": [
+              100.0,
+              100.0
+            ],
+            "count_true": [
+              0.0,
+              0.0
+            ],
+            "rate": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "valid": {
+          "point": {
+            "count": 100,
+            "count_true": 8,
+            "rate": 0.08
+          },
+          "confidence": 0.95,
+          "n_boot": 500,
+          "intervals": {
+            "count": [
+              100.0,
+              100.0
+            ],
+            "count_true": [
+              3.0,
+              13.524999999999977
+            ],
+            "rate": [
+              0.03,
+              0.1352499999999998
+            ]
+          }
+        },
+        "dataset_version": "5274485bd65df23794517aef6a3f6e0ac982a8ce:test:58179cdea37b",
+        "model_version": "f9dae6299cd94b4bab7af737eb5f11fc"
+      }
+    }
+  }
+}

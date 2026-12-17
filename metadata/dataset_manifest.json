@@ -1,0 +1,240 @@
+{
+  "datasets": {
+    "ord-full-scaffold-v1": {
+      "license": "inherits=CC-BY-SA-4.0",
+      "manifest": "data\\splits\\ord-full-scaffold-v1\\manifest.json",
+      "manifest_sha256": "5570afe8c22d6c992d5807940a27254b6224a2f63eea861670f5e997539d8de6",
+      "mode": "scaffold",
+      "normalization": "ord-product-normalization-v3",
+      "output_records": 1101733,
+      "path": "data/splits/ord-full-scaffold-v1",
+      "revision": "5274485bd65df23794517aef6a3f6e0ac982a8ce",
+      "splits": {
+        "test": {
+          "count": 106755,
+          "sha256": "0120f41dd7463d584db94770ad62d596ef9c867060e9c69f0827a0c77070a383"
+        },
+        "train": {
+          "count": 905130,
+          "sha256": "a679f39da2a62a062349d053de64f88b69442f516968ba376f0f2843ccac7b54"
+        },
+        "validation": {
+          "count": 89848,
+          "sha256": "1b1fbd5205338f25803361770fd1894ffcef872a429ae32c64943a4f65dc7834"
+        }
+      },
+      "strict_split_groups": {
+        "test": 24135,
+        "train": 191530,
+        "validation": 23797
+      },
+      "source_group_leakage": 58418,
+      "scaffold_leakage": 0
+    },
+    "ord-full-source-v1": {
+      "license": "inherits=CC-BY-SA-4.0",
+      "manifest": "data\\splits\\ord-full-source-v1\\manifest.json",
+      "manifest_sha256": "f027e379e54eefcc4f2b18d15bf50a4aef56e8fd114a3b27f4d2f4679a87f3f1",
+      "mode": "source",
+      "normalization": "ord-product-normalization-v3",
+      "output_records": 1101733,
+      "path": "data/splits/ord-full-source-v1",
+      "revision": "5274485bd65df23794517aef6a3f6e0ac982a8ce",
+      "splits": {
+        "test": {
+          "count": 173,
+          "sha256": "6d8e47010192c8ab1a65256b6cfbaa3f9462db1b44a17f8af7751ad6b147d9d1"
+        },
+        "train": {
+          "count": 1100882,
+          "sha256": "6a1066bb211d8c644c6cdf5b8bdbc297c73658ca93fd642a8d81f3853ee36727"
+        },
+        "validation": {
+          "count": 678,
+          "sha256": "82f28906954e7d7a011636c01cbbf4fedbe3e1ffb981b9c7c88d7ed1fbea9ea7"
+        }
+      },
+      "strict_split_groups": {
+        "test": 1,
+        "train": 29,
+        "validation": 4
+      },
+      "source_group_leakage": 0
+    },
+    "ord-full-v1": {
+      "accepted_reaction_messages": 2342288,
+      "cross_split_inputs_removed": 186506,
+      "duplicate_pairs_merged": 560417,
+      "license": "CC-BY-SA-4.0",
+      "manifest": "data\\splits\\ord-full-v1\\manifest.json",
+      "manifest_sha256": "b50e696bf928af898e3d2649d26b5e2e62cd06d415b211d0d84d2c5162579e37",
+      "mode": null,
+      "normalization": "ord-product-normalization-v3",
+      "path": "data/splits/ord-full-v1",
+      "quality_report": "data\\splits\\ord-full-v1\\quality_report.json",
+      "quality_report_sha256": "ebb98ee54719736dd9b33982f978823444993d505c0e385d9817299ddbad684b",
+      "raw_bytes": 1285631196,
+      "raw_file_count": 94,
+      "raw_record_count": 2429275,
+      "revision": "5274485bd65df23794517aef6a3f6e0ac982a8ce",
+      "splits": {
+        "test": {
+          "count": 58563,
+          "sha256": "3101a23064781b4512230a9b53287db4bdbf103827c689b5e536c67806fe3f6d"
+        },
+        "train": {
+          "count": 982307,
+          "sha256": "407db2918212ca6f0252cf83552834b1b8c0011be1b7099e8d32c480b8248f51"
+        },
+        "validation": {
+          "count": 60863,
+          "sha256": "01af015bdb5ce1a4f7dd8777ec716aea3d71588d85aed2f1779a3a977306a32e"
+        }
+      }
+    },
+    "ord-uspto-1976-v1": {
+      "license": "CC-BY-SA-4.0",
+      "manifest": "data\\splits\\ord-uspto-1976-v1\\manifest.json",
+      "manifest_sha256": "e1cd9691e1b22b5924692f3c79265a324923eb1920ffda1ec6bfbd7132ee8a45",
+      "mode": null,
+      "normalization": "canonical-joined-input-single-product-v1",
+      "path": "data/splits/ord-uspto-1976-v1",
+      "raw_bytes": 11125524,
+      "revision": "5274485bd65df23794517aef6a3f6e0ac982a8ce",
+      "splits": {
+        "test": {
+          "count": 644,
+          "sha256": "8f5790f4c06a402d8d79861b70b11aeebb373f9df5306da32dc80da5230e7c34"
+        },
+        "train": {
+          "count": 5424,
+          "sha256": "cecbffc295b2fa777648ee6999f997c95791ca324d97a1948b5ebe18f6613381"
+        },
+        "validation": {
+          "count": 619,
+          "sha256": "1b49f0e707e3611eac94ed6dad3f1d746d94212e18cda092a6869f785955ec86"
+        }
+      }
+    },
+    "ord-full-temporal-v1": {
+      "path": "data/splits/ord-full-temporal-v1",
+      "manifest": "data\\splits\\ord-full-temporal-v1\\manifest.json",
+      "manifest_sha256": "d322b04b0173bf5b7861b56c59151076df044742647600c8b95f8be2af05b49c",
+      "revision": "5274485bd65df23794517aef6a3f6e0ac982a8ce",
+      "normalization": "ord-product-normalization-v3",
+      "mode": "temporal",
+      "output_records": 1101733,
+      "license": "inherits=CC-BY-SA-4.0",
+      "splits": {
+        "test": {
+          "count": 91354,
+          "sha256": "58179cdea37b57f62f3b2108ed86949c24f73a1f1f53882e4c83fbc01ac672db"
+        },
+        "train": {
+          "count": 892593,
+          "sha256": "28ded2ba66c75681bf1f0a9c6e4b702ac9d5c83421a389a0be3be02e56b3f40e"
+        },
+        "validation": {
+          "count": 117786,
+          "sha256": "77cac8c6d626772caec8d6f15c663252d78ae6f899a19283c28de5dfc8f796a0"
+        }
+      },
+      "strict_split_groups": {
+        "test": 5416,
+        "train": 121394,
+        "validation": 7086
+      },
+      "source_group_leakage": 0,
+      "temporal_policy": {
+        "dated_rows": 845249,
+        "test_years": [
+          2015,
+          2016
+        ],
+        "total_rows": 1101733,
+        "undated_groups": "train",
+        "validation_years": [
+          2013,
+          2014
+        ]
+      }
+    },
+    "ord-retro-v1": {
+      "path": "data/splits/ord-retro-v1",
+      "manifest": "data\\splits\\ord-retro-v1\\manifest.json",
+      "manifest_sha256": "f13fa73115bfde11f97186676506eabd562784b1c2e2e58912803cf11d8f42c6",
+      "revision": "5274485bd65df23794517aef6a3f6e0ac982a8ce",
+      "normalization": "ord-retro-v1",
+      "mode": "retro",
+      "output_records": 131210,
+      "license": "inherits=CC-BY-SA-4.0",
+      "splits": {
+        "test": {
+          "count": 13222,
+          "sha256": "acad8d3e8bab2a36a57fb04a1f536d515f0092c592b70e8fc7c3c49bcae4fed0"
+        },
+        "train": {
+          "count": 104659,
+          "sha256": "6d04a6f3b5d8d674a1b24132a8cc6bddd64c26ac5a82233fc1650b6004012f84"
+        },
+        "validation": {
+          "count": 13329,
+          "sha256": "304192271a89f14ee731acdb9ba41a8b5a0050e26a88c8cff848c5f098a626ec"
+        }
+      },
+      "source_group_leakage": 0,
+      "product_overlap_across_splits": 0,
+      "max_source": 128,
+      "max_target": 192
+    },
+    "ord-retro-v2": {
+      "path": "data/splits/ord-retro-v2",
+      "manifest": "data\\splits\\ord-retro-v2\\manifest.json",
+      "manifest_sha256": "9b753233fd61c206cae2cf1076751c8d540474672f8e645b1f5ff18386fada2b",
+      "revision": "5274485bd65df23794517aef6a3f6e0ac982a8ce",
+      "normalization": "ord-retro-v2-curated",
+      "mode": "retro",
+      "output_records": 129764,
+      "license": "inherits=CC-BY-SA-4.0",
+      "splits": {
+        "test": {
+          "count": 13098,
+          "sha256": "7779a699ec1eb443749e1d3ae0a3b9a6fa96df9e53b3e9edde068066b684ed51"
+        },
+        "train": {
+          "count": 103445,
+          "sha256": "dfaa6c9a7480ba25e902a674dfebd1adb9086223685fbb394bf4003415b648a9"
+        },
+        "validation": {
+          "count": 13221,
+          "sha256": "008d084ac78d29399a9bd71c3b25ec0370d3a88e6ee49c44eb33a71127a334b8"
+        }
+      },
+      "source_group_leakage": 0,
+      "product_overlap_across_splits": 0,
+      "max_source": 128,
+      "max_target": 192
+    }
+  },
+  "generated_utc": "2026-12-17T00:00:00Z",
+  "licenses_file": "metadata/licenses.yaml",
+  "licenses_sha256": "0fd9cfaf8f6f3106238c70f0a7d7ca39e07072a084ec08d1c7064f115b2136a3",
+  "schema_version_file": "metadata/schema_version.json",
+  "schema_version_sha256": "fb901de60fb5b6128bb626755f138693abe09e31856d7a93f24770cce401a1df",
+  "sources_file": "metadata/sources.yaml",
+  "sources_sha256": "e892f46209a17d2c39e83de78c79582b7947693e954b04b6b283716750f14531",
+  "raw_source_manifests": {
+    "uspto_lowe_figshare_5104873": {
+      "manifest": "metadata/uspto-lowe-figshare-5104873.json",
+      "sha256": "c0b29a6644622fbd40a32a54847caaf4b6c0a8bca051ca21ebcd854e5746079a",
+      "status": "downloaded_pending_license_review",
+      "bytes": 1494665893
+    },
+    "chembl_37": {
+      "manifest": "metadata/chembl-37.json",
+      "sha256": "2e60dcff0126205a4afe6631f819ea52196b68211d65dfb592e534c4257a2c73",
+      "status": "downloaded",
+      "bytes": 2088927915
+    }
+  }
+}

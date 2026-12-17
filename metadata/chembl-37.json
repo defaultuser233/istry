@@ -1,0 +1,67 @@
+{
+  "source": "ChEMBL",
+  "release": "chembl_37",
+  "release_date": "2026-05-01",
+  "base_url": "https://ftp.ebi.ac.uk/pub/databases/chembl/ChEMBLdb/latest/",
+  "license": "CC-BY-SA-3.0",
+  "attribution_required": true,
+  "share_alike": true,
+  "attribution_text": "ChEMBL data is from http://www.ebi.ac.uk/chembl - the version of ChEMBL is chembl_37.",
+  "downloaded_at_utc": "2026-12-17T13:56:39.394203+00:00",
+  "local_dir": "data\\raw\\chembl\\chembl_37",
+  "status": "downloaded",
+  "database_format": "PostgreSQL dump tar.gz (full relational database release)",
+  "files": [
+    {
+      "name": "chembl_37_postgresql.tar.gz",
+      "url": "https://ftp.ebi.ac.uk/pub/databases/chembl/ChEMBLdb/latest/chembl_37_postgresql.tar.gz",
+      "path": "data\\raw\\chembl\\chembl_37\\chembl_37_postgresql.tar.gz",
+      "bytes": 2088889426,
+      "expected_sha256": "d5fb08a6c9bf6cf7319dbdf74bdb5a7d4ce767aace670250ba1435cab4d58c58",
+      "sha256": "d5fb08a6c9bf6cf7319dbdf74bdb5a7d4ce767aace670250ba1435cab4d58c58",
+      "verified": true
+    },
+    {
+      "name": "LICENSE",
+      "url": "https://ftp.ebi.ac.uk/pub/databases/chembl/ChEMBLdb/latest/LICENSE",
+      "path": "data\\raw\\chembl\\chembl_37\\LICENSE",
+      "bytes": 21142,
+      "sha256": "f0c22ca33207ad8a85129a71f1454fcf8f2f71c99e68da5da01538210fa3ffba",
+      "verified": true
+    },
+    {
+      "name": "README",
+      "url": "https://ftp.ebi.ac.uk/pub/databases/chembl/ChEMBLdb/latest/README",
+      "path": "data\\raw\\chembl\\chembl_37\\README",
+      "bytes": 3616,
+      "sha256": "127e85ad43aefa88b5efdd168dbf6814114fdfcc529c23f76f83296a42b67fd3",
+      "verified": true
+    },
+    {
+      "name": "REQUIRED.ATTRIBUTION",
+      "url": "https://ftp.ebi.ac.uk/pub/databases/chembl/ChEMBLdb/latest/REQUIRED.ATTRIBUTION",
+      "path": "data\\raw\\chembl\\chembl_37\\REQUIRED.ATTRIBUTION",
+      "bytes": 733,
+      "sha256": "41eb0cf5eb2ceec5954db84f6c73969c7d928799fe39a7771140cdb0afc4a0df",
+      "verified": true
+    },
+    {
+      "name": "checksums.txt",
+      "url": "https://ftp.ebi.ac.uk/pub/databases/chembl/ChEMBLdb/latest/checksums.txt",
+      "path": "data\\raw\\chembl\\chembl_37\\checksums.txt",
+      "bytes": 790,
+      "sha256": "e949808982cc9f0d08fa16b42ebe75b4e04b511d8b96693c973890e6e024e62a",
+      "verified": true
+    },
+    {
+      "name": "chembl_37_release_notes.txt",
+      "url": "https://ftp.ebi.ac.uk/pub/databases/chembl/ChEMBLdb/latest/chembl_37_release_notes.txt",
+      "path": "data\\raw\\chembl\\chembl_37\\chembl_37_release_notes.txt",
+      "bytes": 12208,
+      "sha256": "218202b6e5e3747838073b86034c8da29836de6ad239d503cfe91897df8f40c7",
+      "verified": true
+    }
+  ],
+  "total_bytes": 2088927915,
+  "notes": "Full ChEMBL 37 PostgreSQL database dump downloaded and verified against checksums.txt; LICENSE, README, REQUIRED.ATTRIBUTION, checksums and release notes retained locally. Other format dumps (SQLite/MySQL/SDF/flat files) are not downloaded."
+}

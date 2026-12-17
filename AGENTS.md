@@ -645,6 +645,8 @@ L = \\lambda_1 L_{\\mathrm{product}}
 
 ### 5.3 建议的云端训练策略
 
+首轮单步产物预测采用固定版本的 ORD USPTO 专利分片和小型 Transformer，先在本地用 `uv` 验证 CUDA、训练、评估及显存占用。复现命令和产物路径见 [README.md](README.md)。
+
 不要一开始就租用大量 GPU 长时间训练。
 
 更合理的顺序：

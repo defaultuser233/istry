@@ -4,3 +4,8 @@
 *.ptx
 *.cubin
 *.fatbin
+__pycache__/
+/data/raw/
+/data/splits/
+/data/staging/
+/experiments/

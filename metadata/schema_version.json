@@ -1,0 +1,24 @@
+{
+  "schema_version": "reaction-record-v1",
+  "normalization_version": "ord-product-normalization-v3",
+  "source_manifest_revision": "5274485bd65df23794517aef6a3f6e0ac982a8ce",
+  "catalog_revision": "6eab1584f228ef2a814c6a63569cb6c842cea2cb",
+  "ord_schema": "0.10.2",
+  "rdkit": "2026.09.3",
+  "record_fields": {
+    "input": "canonical dot-separated reactant, reagent, catalyst, solvent and other readable input SMILES",
+    "product": "canonical single desired product SMILES",
+    "group_id": "patent, DOI, publication URL or source-record grouping key",
+    "source_groups": "all source groups retained for merged duplicates",
+    "source_records": "source dataset, dataset version, file path, reaction ID, provenance and license",
+    "conditions": "raw ORD conditions plus normalized temperature/pressure/time fields",
+    "outcome": "yield, conversion, reaction time and analysis metadata",
+    "quality": "structure, atom mapping, input size and condition presence fields"
+  },
+  "missing_value_semantics": {
+    "null": "field was not present or could not be reliably extracted",
+    "empty_list": "field is repeated and no values were recorded",
+    "unknown": "not used in JSONL v1; use null with source field coverage in quality_report.json",
+    "not_applicable": "not used in JSONL v1"
+  }
+}

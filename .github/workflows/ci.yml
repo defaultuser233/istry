@@ -1,0 +1,26 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - name: Verify lockfile is up to date
+        run: uv lock --check
+      - name: Install non-torch dependencies from lockfile
+        run: uv sync --locked --python 3.12 --no-install-package torch
+      - name: Lint with ruff
+        run: uv run --no-sync ruff check src tests
+      - name: Check formatting with ruff
+        run: uv run --no-sync ruff format --check src tests
+      - name: Byte-compile sources and tests
+        run: uv run --no-sync python -m compileall -q src tests
+      - name: Run pytest
+        run: uv run --no-sync --with "torch==2.14.1" pytest -q

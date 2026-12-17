@@ -1,0 +1,209 @@
+version: 1
+updated_utc: "2026-12-17"
+sources:
+  ord:
+    name: Open Reaction Database
+    website: https://open-reaction-database.org/
+    repository: https://github.com/open-reaction-database/ord-data
+    download_mirror: https://huggingface.co/datasets/open-reaction-database/ord-data
+    download_method: HTTPS + GitHub git repository + Hugging Face mirror
+    format: Parquet containing serialized ORD Reaction messages
+    data_revision: 5274485bd65df23794517aef6a3f6e0ac982a8ce
+    mirror_catalog_revision: 6eab1584f228ef2a814c6a63569cb6c842cea2cb
+    manifest: metadata/ord-data-5274485bd65df23794517aef6a3f6e0ac982a8ce.json
+    files: 94
+    compressed_bytes: 1285631196
+    last_record_count: 2429275
+    last_checked_utc: "2026-12-17"
+    update_frequency: periodic community snapshots
+    incremental_method: pinned revision manifest; verified files are skipped on rerun
+    requires_auth: false
+    requires_token: false
+    requires_approval: false
+    fields:
+      - reaction_id
+      - provenance
+      - inputs
+      - conditions
+      - outcomes
+      - products
+    license: CC-BY-SA-4.0
+    usage_tier: main_supervision
+    status: downloaded_and_sha256_verified
+    tasks:
+      - product_prediction
+      - reaction_condition_recommendation
+      - yield_prediction
+    notes: Data are streamed from Parquet by row group and normalized records retain dataset and reaction identifiers.
+  uspto_lowe_figshare:
+    name: Chemical reactions from US patents (1976-Sep2016)
+    website: https://figshare.com/articles/dataset/Chemical_reactions_from_US_patents_1976-Sep2016_/5104873
+    metadata_api: https://api.figshare.com/v2/articles/5104873
+    download_method: Figshare HTTPS article files
+    version: article-5104873
+    format: 7z containing CML or SMILES
+    last_checked_utc: "2026-12-17"
+    update_frequency: static archival release
+    incremental_method: versioned article files
+    requires_auth: false
+    requires_token: false
+    requires_approval: false
+    fields:
+      - reactants
+      - products
+      - patent
+      - reaction_smiles
+    records: 1.49 GB compressed archive set; record count requires ingestion
+    license: unknown
+    usage_tier: blocked_pending_license_review
+    status: downloaded_pending_license_review
+    last_downloaded_utc: "2026-12-17"
+    download_manifest: metadata/uspto-lowe-figshare-5104873.json
+    compressed_files:
+      - name: 1976_Sep2016_USPTOgrants_smiles.7z
+        bytes: 75191394
+      - name: 2001_Sep2016_USPTOapplications_smiles.7z
+        bytes: 87597379
+      - name: 1976_Sep2016_USPTOgrants_cml.7z
+        bytes: 640780116
+      - name: 2001_Sep2016_USPTOapplications_cml.7z
+        bytes: 691094961
+      - name: cml_xsd.zip
+        bytes: 2043
+    notes: Raw files downloaded to data/raw/uspto and verified by size and MD5 (see manifest). Figshare metadata still returns no license identifier or URL; do not use for training or redistribute until the uploader or article license is verified.
+  chembl:
+    name: ChEMBL
+    website: https://www.ebi.ac.uk/chembl/
+    download: https://ftp.ebi.ac.uk/pub/databases/chembl/ChEMBLdb/latest/
+    download_method: EBI HTTPS/FTP release archives and official API
+    version: 37
+    format: SQLite, PostgreSQL, MySQL, SDF, and flat files
+    last_checked_utc: "2026-12-17"
+    update_frequency: periodic versioned releases
+    incremental_method: new version snapshots; API queries
+    requires_auth: false
+    requires_token: false
+    requires_approval: false
+    fields:
+      - molecule_id
+      - smiles
+      - assay_id
+      - activity_values
+      - units
+      - relation
+      - source_document
+    records: release archive size checked 2026-12-17; record count requires ingestion
+    license: CC-BY-SA-3.0
+    usage_tier: auxiliary_pretraining
+    status: downloaded
+    last_downloaded_utc: "2026-12-17"
+    download_manifest: metadata/chembl-37.json
+    downloaded_format: chembl_37_postgresql.tar.gz (full relational database dump)
+    tasks:
+      - molecular_pretraining
+      - bioactivity_auxiliary_tasks
+    notes: Full ChEMBL 37 PostgreSQL dump downloaded to data/raw/chembl/chembl_37 and verified against checksums.txt, together with LICENSE, README, REQUIRED.ATTRIBUTION, checksums and release notes. Other formats (SQLite/MySQL/SDF/flat files) are available on EBI but not downloaded. ChEMBL is a compound and bioactivity source, not a reaction-product label source; CC-BY-SA-3.0 attribution and share-alike terms apply.
+  pubchem_compound:
+    name: PubChem Compound
+    website: https://pubchem.ncbi.nlm.nih.gov/
+    download: https://ftp.ncbi.nlm.nih.gov/pubchem/Compound/CURRENT-Full/SDF/
+    download_method: NCBI HTTPS/FTP full snapshots or PUG-REST API
+    format: SDF.GZ
+    last_checked_utc: "2026-12-17"
+    update_frequency: rolling CURRENT-Full snapshots
+    incremental_method: filename ranges and MD5 sidecars; API queries
+    requires_auth: false
+    requires_token: false
+    requires_approval: false
+    fields:
+      - cid
+      - smiles
+      - inchi
+      - molecular_formula
+      - properties
+      - source_references
+    records: full archive listing measured 2026-12-17; record count requires subset ingestion
+    license: mixed_source_attribution
+    usage_tier: auxiliary_pretraining_subset_only
+    status: full_download_deferred
+    tasks:
+      - molecular_pretraining
+      - structure_lookup
+    notes: PubChem aggregates submissions with source-specific terms. Select records and preserve depositor provenance; public access alone is not a blanket license for every submission.
+  pubchem_bioassay:
+    name: PubChem BioAssay
+    website: https://pubchem.ncbi.nlm.nih.gov/
+    download: https://ftp.ncbi.nlm.nih.gov/pubchem/Bioassay/JSON/
+    download_method: NCBI HTTPS/FTP ZIP archives and PUG-REST API
+    format: JSON ZIP archives
+    last_checked_utc: "2026-12-17"
+    update_frequency: rolling CURRENT-Full snapshots
+    incremental_method: versioned ZIP shards; API queries
+    requires_auth: false
+    requires_token: false
+    requires_approval: false
+    fields:
+      - assay_id
+      - aid
+      - activity_outcomes
+      - cid
+      - source_references
+    records: full archive listing measured 2026-12-17; record count requires subset ingestion
+    license: mixed_source_attribution
+    usage_tier: auxiliary_pretraining_subset_only
+    status: downloaded
+    last_downloaded_utc: "2026-12-17"
+    download_manifest: metadata/chembl-37.json
+    downloaded_format: chembl_37_postgresql.tar.gz (full relational database dump)
+    tasks:
+      - bioactivity_auxiliary_tasks
+    notes: Bioassay activity is not chemical reaction supervision.
+  hte:
+    name: High-throughput experiment datasets
+    website: https://github.com/open-reaction-database/ord-data
+    download_method: included in pinned ORD corpus
+    format: ORD Parquet Reaction messages
+    last_checked_utc: "2026-12-17"
+    update_frequency: follows ORD dataset revisions
+    incremental_method: pinned ORD revision manifest
+    requires_auth: false
+    requires_token: false
+    requires_approval: false
+    fields:
+      - reaction_inputs
+      - conditions
+      - outcome_measurements
+      - yields
+      - conversion
+      - provenance
+    records: subset of ORD raw_record_count
+    license: CC-BY-SA-4.0 when distributed within ORD
+    usage_tier: main_supervision
+    status: included_in_ord_corpus
+    tasks:
+      - yield_prediction
+      - condition_recommendation
+      - active_learning_benchmarks
+    notes: Dataset-level provenance is retained; applicability depends on each ORD record's measured fields.
+  literature_supporting_information:
+    name: Literature and Supporting Information
+    download_method: manual/approved source access per publication
+    format: per-publication
+    last_checked_utc: "2026-12-17"
+    update_frequency: per publication
+    incremental_method: per publication revision
+    requires_auth: varies_by_publisher
+    requires_token: varies_by_publisher
+    requires_approval: per_source_license_review
+    fields:
+      - experimental_procedure
+      - conditions
+      - yields
+      - characterization
+    records: not_counted
+    license: per_publication_review
+    usage_tier: blocked_pending_license_review
+    status: blocked_pending_per_source_review
+    tasks:
+      - all_tasks
+    notes: Do not scrape or train from records until the specific reuse terms are recorded.

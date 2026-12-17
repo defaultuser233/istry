@@ -1,0 +1,70 @@
+[project]
+name = "chem-ai"
+version = "0.1.0"
+description = "Reaction product prediction research toolkit"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "ord-schema>=0.10.2,<0.11",
+    "rdkit>=2026.9.1,<2027",
+    "scikit-learn>=1.5,<2",
+    "torch==2.14.1",
+]
+
+[project.scripts]
+chem-ai-train = "chem_ai.training.cli:main"
+chem-ai-yield = "chem_ai.training.yield_baseline:main"
+chem-ai-yield-advanced = "chem_ai.training.yield_advanced:main"
+chem-ai-conditions = "chem_ai.training.condition_baseline:main"
+chem-ai-conditions-advanced = "chem_ai.training.condition_advanced:main"
+chem-ai-discover = "chem_ai.discovery.baseline:main"
+chem-ai-review = "chem_ai.discovery.review:main"
+chem-ai-multitask-smoke = "chem_ai.training.multitask_smoke:main"
+chem-ai-foundation-real = "chem_ai.training.foundation_real:main"
+chem-ai-calibrate-confidence = "chem_ai.evaluation.confidence:main"
+chem-ai-product-diagnostics = "chem_ai.evaluation.product_diagnostics:main"
+chem-ai-condition-constraints = "chem_ai.evaluation.constraints:main"
+chem-ai-split-comparison = "chem_ai.evaluation.split_comparison:main"
+chem-ai-prepare = "chem_ai.datasets.ord:main"
+chem-ai-prepare-ord = "chem_ai.datasets.ord_corpus:main"
+chem-ai-strict-splits = "chem_ai.datasets.strict_splits:main"
+chem-ai-temporal-split = "chem_ai.datasets.temporal_split:main"
+chem-ai-build-retro = "chem_ai.datasets.retro:main"
+chem-ai-retro = "chem_ai.training.retro:main"
+chem-ai-webui = "chem_ai.serving.webui:main"
+chem-ai-sync-ord = "chem_ai.ingestion.ord:main"
+chem-ai-ingest-ord = "chem_ai.ingestion.ord_connector:main"
+chem-ai-chunked-download = "chem_ai.ingestion.chunked_download:main"
+chem-ai-verify-external = "chem_ai.ingestion.external_manifests:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build]
+dev-mode-dirs = ["src"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/chem_ai"]
+
+[dependency-groups]
+dev = ["pytest>=8,<9", "ruff>=0.8,<1"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["data", "experiments", "docs", "notebooks"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu130", marker = "sys_platform == 'win32' or (sys_platform == 'linux' and platform_machine == 'x86_64')" }]
+
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
