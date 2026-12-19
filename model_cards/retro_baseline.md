@@ -12,7 +12,7 @@
 ## Training
 
 - Trained 10 epochs on full train split, batch 32, learning rate 5e-4, validation loss decreased from 1.181 to 0.536; test teacher-forcing loss 0.515.
-- Artifacts: `experiments/retro-ord-v2/best.pt`, `run.json`, `epochs.jsonl`, `metrics.json`.
+- Artifacts: `experiments/retro-ord-v2/{run.json,epochs.jsonl,metrics.json,retro_evaluation*.json}` and reports; the old `best.pt` weight was removed during weight cleanup. The retained local weight is `experiments/retro-ord-v3/best.pt` (44M retrosynthesis model, see `model_cards/retro_v3.md`).
 
 ## Evaluation
 

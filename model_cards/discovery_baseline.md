@@ -4,7 +4,7 @@
 
 - Run: `experiments/discovery-ord-full-local` (`run_id=cab46e7f4d1244a79dae5f2d82865b7e`).
 - Data: ORD `ord-full-v1` revision `5274485bd65df23794517aef6a3f6e0ac982a8ce`, CC-BY-SA-4.0; fixed sample 3,000 training reactions and 10 test queries (seed 42).
-- Candidate generators: nearest-neighbor reaction template retrieval (Morgan Tanimoto) and product Transformer beam-3 (`experiments/product-ord-full-local/best.pt`).
+- Candidate generators: nearest-neighbor reaction template retrieval (Morgan Tanimoto) and product Transformer beam-3 (`experiments/product-ord-full-local/best.pt`, weight removed during cleanup; reports retained).
 
 ## Intended use and screening protocol
 

@@ -30,7 +30,7 @@ class Vocabulary:
 
 
 class ProductTransformer(nn.Module):
-    def __init__(self, size, width, layers, heads, max_source, max_target):
+    def __init__(self, size, width, layers, heads, max_source, max_target, norm_first=False):
         super().__init__()
         self.embedding = nn.Embedding(size, width, padding_idx=PAD)
         self.source_position = nn.Embedding(max_source, width)
@@ -43,6 +43,7 @@ class ProductTransformer(nn.Module):
             dim_feedforward=4 * width,
             dropout=0.1,
             batch_first=True,
+            norm_first=norm_first,
         )
         self.output = nn.Linear(width, size)
         self.scale = math.sqrt(width)

@@ -93,6 +93,14 @@
           <div class="retro-pills" id="retro-target-pills"></div>
           <p class="retro-note" id="retro-target-note"></p>
         </div>
+        <div class="retro-conditions" id="retro-conditions" hidden>
+          <div class="retro-section-head">
+            <strong>推荐反应条件</strong>
+            <span>数据驱动 · 仅供参考</span>
+          </div>
+          <div class="retro-condition-grid" id="retro-condition-grid"></div>
+          <p class="retro-note" id="retro-condition-note"></p>
+        </div>
         <div class="retro-section-head">
           <strong>候选原料组合</strong>
           <span id="retro-candidates-meta"></span>
@@ -321,6 +329,9 @@
     title.appendChild(rank);
     title.appendChild(el("strong", "", candidate.rank === 1 ? "首选候选" : `候选 ${candidate.rank}`));
     title.appendChild(makeBadge(candidate.valid ? "有效结构" : "无效结构", candidate.valid ? "ok" : "danger"));
+    if (candidate.source === "template") {
+      title.appendChild(makeBadge("规则模板", "ok"));
+    }
     if (candidate.self_included) title.appendChild(makeBadge("含目标产物", "warn"));
     if (candidate.refusal_reasons?.includes("low_sequence_confidence")) {
       title.appendChild(makeBadge("低置信度", "warn"));
@@ -331,9 +342,14 @@
     const score = el(
       "span",
       "retro-score",
-      `log p ${formatNumber(candidate.mean_token_logprob)}`,
+      candidate.source === "template"
+        ? candidate.rule_label || "规则模板"
+        : `log p ${formatNumber(candidate.mean_token_logprob)}`,
     );
-    score.title = "平均单 token 对数概率，越接近 0 表示模型对该候选越自信";
+    score.title =
+      candidate.source === "template"
+        ? "由常见反应断键规则生成（酯/酰胺水解逆推）"
+        : "平均单 token 对数概率，越接近 0 表示模型对该候选越自信";
     head.appendChild(title);
     head.appendChild(score);
     card.appendChild(head);
@@ -404,6 +420,55 @@
     return card;
   }
 
+  function renderConditionRow(grid, label, items) {
+    const row = el("div", "retro-condition-row");
+    row.appendChild(el("span", "retro-condition-label", label));
+    const values = el("div", "retro-condition-values");
+    if (!items || !items.length) {
+      values.appendChild(el("span", "retro-condition-empty", "暂无高置信度建议"));
+    } else {
+      for (const item of items) {
+        const text =
+          typeof item === "string"
+            ? item
+            : `${item.smiles}${typeof item.probability === "number" ? ` · ${Math.round(item.probability * 100)}%` : ""}`;
+        const chip = el("span", "retro-condition-chip", text);
+        if (item && typeof item.probability === "number") {
+          chip.title = `预测概率 ${formatNumber(item.probability)}（基于 ORD 条件统计）`;
+        }
+        values.appendChild(chip);
+      }
+    }
+    row.appendChild(values);
+    grid.appendChild(row);
+  }
+
+  function renderConditions(data) {
+    const conditions = data.conditions;
+    if (!els.conditions) return;
+    if (!conditions) {
+      els.conditions.hidden = true;
+      return;
+    }
+    els.conditions.hidden = false;
+    els.conditionGrid.replaceChildren();
+    renderConditionRow(els.conditionGrid, "溶剂", conditions.solvents || []);
+    renderConditionRow(els.conditionGrid, "试剂/催化剂", conditions.reagents_catalysts || []);
+    const temperature =
+      typeof conditions.temperature_c === "number" ? `${formatNumber(conditions.temperature_c, 1)} °C` : null;
+    const time =
+      typeof conditions.time_hours === "number" ? `${formatNumber(conditions.time_hours, 1)} 小时` : null;
+    const numericRow = el("div", "retro-condition-row");
+    numericRow.appendChild(el("span", "retro-condition-label", "温度 / 时间"));
+    const numericValues = el("div", "retro-condition-values");
+    numericValues.appendChild(el("span", "retro-condition-chip", temperature || "温度暂无"));
+    numericValues.appendChild(el("span", "retro-condition-chip", time || "时间暂无"));
+    numericRow.appendChild(numericValues);
+    els.conditionGrid.appendChild(numericRow);
+    els.conditionNote.textContent =
+      "以上条件由 ORD 历史数据统计预测，针对首选候选原料；实际反应条件需由化学人员结合文献与安全规范确认。";
+  }
+
   function renderResult(data) {
     state.lastResult = data;
     const target = data.target || {};
@@ -450,6 +515,8 @@
         ? `与训练集最相似产物的 Tanimoto 相似度为 ${formatNumber(data.input_max_train_similarity)}。`
         : "未加载 OOD 检测器。";
     els.targetNote.textContent = `${similarityText} 前体组合按 beam 搜索得分排序。`;
+
+    renderConditions(data);
 
     els.candidates.replaceChildren();
     if (!candidates.length) {
@@ -728,6 +795,9 @@
     els.targetNote = $("retro-target-note");
     els.candidatesMeta = $("retro-candidates-meta");
     els.candidates = $("retro-candidates");
+    els.conditions = $("retro-conditions");
+    els.conditionGrid = $("retro-condition-grid");
+    els.conditionNote = $("retro-condition-note");
     els.toast = $("retro-toast");
 
     bindEvents();

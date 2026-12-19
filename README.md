@@ -1,8 +1,10 @@
 # istry
 
-istry 取自 chemistry 的后半部分，是一个面向有只因合成化学尤其是逆合成领域的项目，目标是在统一的数据治理、化学表示与可信度评估层之上，构建覆盖反应产物预测、逆合成、反应条件推荐、产率预测和新反应发现的计算模型与工具链。项目以 Open Reaction Database（ORD）等合法开放数据为核心，强调来源追踪、防泄漏数据切分、分布外检测和可复现评估。
+istry 取自 chemistry 的后半部分，是一个面向有机合成化学尤其是逆合成领域的项目，目标是在统一的数据治理、化学表示与可信度评估层之上，构建覆盖反应产物预测、逆合成、反应条件推荐、产率预测和新反应发现的计算模型与工具链。项目以 Open Reaction Database（ORD）等合法开放数据为核心，强调来源追踪、防泄漏数据切分、分布外检测和可复现评估。
 
-当前仓库包含开放反应数据采集与标准化管线、多个可复现的本地基线与共享化学编码器原型、统一评估框架，以及集成在 Reactio Draw 右侧边栏中的逆合成 WebUI。现阶段模型以本地小规模训练验证方法与流程为主，更大规模的共享化学基础模型面向云端 GPU 训练。
+当前仓库包含开放反应数据采集与标准化管线、多个可复现的本地基线与共享化学编码器原型、统一评估框架，以及集成在 Reactio Draw 右侧边栏中的逆合成 WebUI。现阶段已在本地 8GB 显存设备完成 44M 参数全量 ORD 逆合成模型、条件建议模型与 149M 参数产物预测模型的训练验证；更大规模的共享化学基础模型面向云端 GPU 训练。
+
+权重清理说明：本地仅保留 44M 逆合成模型权重 `experiments/retro-ord-v3/best.pt`（同目录含 `condition_model.joblib`、OOD 检测器和拒答策略）；其余实验 `.pt` 权重已清理，对应的 `metrics.json`、`evaluation.json`、`run.json` 与报告仍保留。
 
 ## 本地复现
 
@@ -42,11 +44,11 @@ uv run --no-sync --with 'D:/Downloads/torch-2.14.1+cu130-cp312-cp312-win_amd64.w
   --epochs 10 --batch-size 32 --output experiments/product-ord-full-local
 ```
 
-`--max-examples 0` 表示加载整个切分；本地训练建议设置上限，避免 16GB 内存一次性加载全部 JSONL。严格切分可通过 `--data data/splits/ord-full-scaffold-v1` 或 `--data data/splits/ord-full-source-v1` 作为训练/评估数据入口。
+`--max-examples 0` 表示加载整个切分；训练脚本在 `--report-examples 0` 时使用紧凑字段加载并及时释放原始行，16GB 本机可加载全量切分（全量训练示例见下文 149M 模型与逆合成模型）。严格切分可通过 `--data data/splits/ord-full-scaffold-v1`、`data/splits/ord-full-source-v1` 或 `data/splits/ord-full-temporal-v1` 作为训练/评估数据入口。
 
 全库转换逐条流式读取 Reaction 消息，以 SQLite 暂存，保留原始 Parquet。每条训练记录保留数据集 ID、反应 ID、专利/DOI/出版物来源、条件、产率/转化率和原子映射质量；结构无效、多产物歧义、超长和输入重复等情况进入计数报告。输入按专利/DOI/出版物分组，规范化输入不跨训练/验证/测试集；相同输入与产物的记录合并并保留全部来源。输出 manifest 记录原始版本、许可、文件哈希、过滤统计、切分计数和输出哈希。每次生成新切分需使用新的 `--output` 路径。
 
-训练使用验证集损失选取权重，再对测试集计算贪心解码的结构有效率和规范化结构 Top-1 精确匹配率。运行目录保存 `best.pt`、`run.json`、`epochs.jsonl`、`metrics.json`。CUDA 上优先使用 BF16 混合精度训练，报告 PyTorch 分配和保留的峰值显存。遇到显存不足时可先降低 `--batch-size`。结果只覆盖这个专利抽取分片上的未见专利；暂未做跨年份、跨来源或骨架切分。
+训练使用验证集损失选取权重，再对测试集计算贪心解码的结构有效率和规范化结构 Top-1 精确匹配率。运行目录保存 `run.json`、`epochs.jsonl`、`metrics.json`（权重清理前还保存 `best.pt`）。CUDA 上优先使用 BF16 混合精度训练，报告 PyTorch 分配和保留的峰值显存。遇到显存不足时可先降低 `--batch-size`。全量 ORD 切分与严格 source/scaffold/temporal 切分结果见下文。
 
 ## 首轮结果
 
@@ -65,7 +67,33 @@ uv run --no-sync --with 'D:/Downloads/torch-2.14.1+cu130-cp312-cp312-win_amd64.w
 
 另用 beam=5 在固定 seed 的 100 条验证/100 条测试样本上评估 Top-k：验证有效率 94%、Top-5 命中 0/100；测试有效率 96%、Top-5 命中 2/100（2%）。beam 评估结果保存在 `experiments/product-ord-full-local-beam5/evaluation.json`。
 
-评估结果保存在 `experiments/product-ord-full-local/evaluation.json`；该文件记录 `run.json` 中的数据 manifest、模型 epoch、设备和 CUDA 峰值显存（本次评估分配峰值 72 MiB，保留峰值 106 MiB）。训练权重为 `experiments/product-ord-full-local/best.pt`。
+评估结果保存在 `experiments/product-ord-full-local/evaluation.json`；该文件记录 `run.json` 中的数据 manifest、模型 epoch、设备和 CUDA 峰值显存（本次评估分配峰值 72 MiB，保留峰值 106 MiB）。该基线权重 `experiments/product-ord-full-local/best.pt` 已在权重清理中删除，评测工件和 OOD/拒答资产保留。
+
+## 149M 本地产物模型
+
+使用同一份 100k 抽样和 8GB 显存 RTX 5060 Laptop GPU 训练了约 1.49 亿参数的 `ProductTransformer`（`width=768`、编码器/解码器各 9 层、12 头、Pre-LN）。大模型在默认 Post-LN + 无预热下会训练崩溃（输出退化为重复字符），因此训练脚本新增 `--norm-first`、`--warmup-steps`、`--lr-schedule`、`--min-lr-ratio` 和 `--validation-examples`：
+
+```bash
+uv run --no-sync --with 'D:/Downloads/torch-2.14.1+cu130-cp312-cp312-win_amd64.whl' \
+  python -m chem_ai.training.cli --data data/splits/ord-full-v1 \
+  --output experiments/product-ord-full-150m --device cuda \
+  --epochs 5 --batch-size 24 --width 768 --layers 9 --heads 12 \
+  --learning-rate 0.0003 --max-examples 100000 --validation-examples 5000 \
+  --eval-examples 500 --report-examples 0 \
+  --norm-first --warmup-steps 500 --lr-schedule cosine --min-lr-ratio 0.1
+```
+
+149,260,869 参数、BF16、batch=24，峰值分配显存 5,378.7 MiB / 保留 6,832.0 MiB；首阶段 100k 抽样 5 轮耗时约 79 分钟，吞吐约 109 条/秒，5,000 条验证子集损失从 0.7281 降至 0.5012。随后通过 `--resume` 在全量 982,307 条训练样本上继续训练至 epoch 10（`experiments/product-ord-full-150m-resume1/` 完成 epoch 6–8，`experiments/product-ord-full-150m-resume2/` 完成 epoch 9–10；三个阶段合计约 13.9 小时），最终验证损失降至 0.1477，最终 checkpoint 原为 `experiments/product-ord-full-150m-resume2/best.pt`（约 597MB，已在权重清理中删除；指标、评估与日志保留）。
+
+使用与基线相同的 seed=42 抽样 500 条验证/测试样本评估（`experiments/product-ord-full-150m-resume2/evaluation.json`）：
+
+| 模型 | 验证 loss | 测试 loss | 测试结构有效率 | 测试 Top-1 |
+|---|---:|---:|---:|---:|
+| 1.46M 基线 | 0.6483 | 0.6369 | 355/500（71.0%） | 1/500（0.2%） |
+| 149M epoch 5（100k，5 轮） | 0.5406 | 0.5419 | 460/500（92.0%） | 4/500（0.8%） |
+| 149M epoch 10（全量，共 10 轮） | 0.1644 | 0.1636 | 490/500（98.0%） | 154/500（30.8%） |
+
+第一版 Post-LN 崩溃试验的日志与指标保留在 `experiments/product-ord-full-150m-postnorm-collapsed/`（权重已清理）。续训通过 `--resume <checkpoint>` 完成，窗口内不保留中断轮次的半轮进度。模型卡见 `model_cards/product_150m.md`。
 
 ## 产率基线结果
 
@@ -142,9 +170,14 @@ uv run --no-sync --with 'D:/Downloads/torch-2.14.1+cu130-cp312-cp312-win_amd64.w
 ```bash
 uv run --no-sync python -m chem_ai.evaluation.yield_analysis
 uv run --no-sync python -m chem_ai.evaluation.product_diagnostics
+```
+
+产物预测的 OOD 检测器与拒答策略资产保留在 `experiments/product-ord-full-local/{ood_detector,refusal_policy.json}`；重新运行 `chem_ai.evaluation.confidence` 需要对应 checkpoint，产物权重已在清理中删除。当前保留的 44M 逆合成模型 OOD/拒答校准命令为：
+
+```bash
 uv run --no-sync --with 'D:/Downloads/torch-2.14.1+cu130-cp312-cp312-win_amd64.whl' \
-  python -m chem_ai.evaluation.confidence --experiment experiments/product-ord-full-local \
-  --checkpoint experiments/product-ord-full-local/best.pt --device cuda
+  python -m chem_ai.evaluation.confidence --experiment experiments/retro-ord-v3 \
+  --checkpoint experiments/retro-ord-v3/best.pt --data data/splits/ord-retro-v3 --device cuda
 ```
 
 - 产物预测：`report_{validation,test}.json`（500 条/切分）、OOD 检测器 `ood_detector/`、拒答策略 `refusal_policy.json`（OOD Tanimoto 阈值 0.2430、最小平均 token log-prob -0.4750、目标置信覆盖 90%；验证集拒答率 34.4%）。推理命令 `chem-ai-train --checkpoint ... --input ...` 默认读取 checkpoint 同目录 OOD/策略文件并输出 `mean_token_logprob`、`input_max_train_similarity`、`ood_input`、`refused`、`refusal_reasons`。
@@ -163,59 +196,69 @@ uv run --no-sync python -m chem_ai.evaluation.split_comparison
 
 时间切分按来源组在 ORD 数据集名称中的最早年份整组划分：test 2015–2016（91,354 条）、validation 2013–2014（117,786 条）、train 892,593 条，来源组泄漏 0。随机/骨架/来源/时间切分的对照报告见 `reports/split_comparison_v1.md`（同预算 ProductTransformer 训练对照）。严格骨架切分只隔离 scaffold（`scaffold_leakage=0`），manifest 如实记录来源组重叠 `source_group_leakage=58418`；来源与时间切分来源组泄漏为 0。
 
-## 单步逆合成（产物 → 原料）
+## 单步逆合成（产物 → 原料与条件建议）
 
-新增角色感知的单步逆合成数据构建与基线模型：
+当前默认模型为 `experiments/retro-ord-v3/best.pt`（44,374,084 参数，width 512 / 6 层 / 8 头，Pre-LN），在全部 94 个 ORD 文件构建的 `ord-retro-v3` 上训练：
 
 ```bash
-# 1. 从 ORD 原始 Reaction 提取产物→REACTANT-role 组分（6 个 USPTO grants 文件，6 进程）
+# 1. 扫描全部 94 个 ORD 原始文件，提取产物→反应物及条件字段
 uv run --no-sync python -m chem_ai.datasets.retro \
-  --output data/splits/ord-retro-v1 --max-files 6 --max-examples-per-file 25000 --workers 6
+  --name-prefix "" --max-files 0 --max-examples-per-file 0 \
+  --workers 3 --max-source 128 --max-target 192 \
+  --output data/splits/ord-retro-v3-raw
 
-# 2. 构建有机反应物筛选版（去无机盐、常见溶剂/试剂，最多 4 个组分）
+# 2. 清洗：保留有机反应物（含乙酸、醇等常见有机物），最多 4 个组分
 uv run --no-sync python -m chem_ai.datasets.retro \
-  --curate-input data/splits/ord-retro-v1 \
-  --curate-output data/splits/ord-retro-v2 --max-reactants 4 --max-target 192
+  --curate-input data/splits/ord-retro-v3-raw \
+  --curate-output data/splits/ord-retro-v3 \
+  --keep-common-reactants --max-reactants 4 --max-source 128 --max-target 192
 
-# 3. 训练
+# 3. 训练 44M 逆合成模型（RTX 5060 8GB，4 轮约 2.65 小时）
 uv run --no-sync --with 'D:/Downloads/torch-2.14.1+cu130-cp312-cp312-win_amd64.whl' \
   python -m chem_ai.training.cli \
-  --data data/splits/ord-retro-v2 --output experiments/retro-ord-v2 \
-  --max-examples 0 --epochs 10 --batch-size 32 \
-  --width 128 --layers 3 --heads 4 --learning-rate 0.0005 \
-  --report-examples 100 --eval-examples 300 --device cuda
+  --data data/splits/ord-retro-v3 --output experiments/retro-ord-v3 \
+  --max-examples 0 --epochs 4 --batch-size 48 --width 512 --layers 6 --heads 8 \
+  --learning-rate 0.0003 --norm-first --warmup-steps 500 --lr-schedule cosine \
+  --validation-examples 5000 --eval-examples 500 --report-examples 0 --device cuda
 
-# 4. 单条逆合成推理（默认读取 checkpoint 同目录的 OOD/拒答策略）
+# 4. 训练条件预测模型并放到 checkpoint 同目录
+uv run --no-sync python -m chem_ai.training.condition_retro \
+  --data data/splits/ord-retro-v3 --output experiments/condition-retro-v1 \
+  --max-examples 80000 --max-eval-examples 8000 --top-labels 15 --min-label-count 30
+cp experiments/condition-retro-v1/condition_model.joblib experiments/retro-ord-v3/condition_model.joblib
+
+# 5. 单条逆合成推理（含模板候选与条件建议）
 uv run --no-sync --with 'D:/Downloads/torch-2.14.1+cu130-cp312-cp312-win_amd64.whl' \
   python -m chem_ai.training.retro \
-  --checkpoint experiments/retro-ord-v2/best.pt \
-  --input "CC(=O)Oc1ccccc1C(=O)O" --beam-size 5 --device cuda
+  --checkpoint experiments/retro-ord-v3/best.pt \
+  --input "CC(=O)Oc1ccccc1" --beam-size 5 --device cuda
 
-# 5. 生成统一评估报告
+# 6. 固定样本评估（beam-5，100 条验证 + 100 条测试）
 uv run --no-sync --with 'D:/Downloads/torch-2.14.1+cu130-cp312-cp312-win_amd64.whl' \
   python -m chem_ai.training.retro \
-  --checkpoint experiments/retro-ord-v2/best.pt \
-  --data data/splits/ord-retro-v2 --output experiments/retro-ord-v2 \
-  --max-eval 200 --device cuda
+  --checkpoint experiments/retro-ord-v3/best.pt \
+  --data data/splits/ord-retro-v3 --max-examples 500 --max-eval 100 \
+  --beam-size 5 --output experiments/retro-ord-v3 --device cuda
 ```
 
-- `ord-retro-v1`：扫描 750,594 条 USPTO grants 原始反应，抽样 150,000 对，去重和跨切分产物清理后 train/validation/test = 104,659 / 13,329 / 13,222；来源组泄漏 0、跨切分产物重叠 0。
-- `ord-retro-v2`：筛选有机反应物、排除孤立离子/常见溶剂试剂并限制 ≤4 个组分，得到 103,445 / 13,221 / 13,098 条（平均约 2 个反应物组分）。
-- 当前基线（约 145 万参数字符级 Transformer，RTX 5060 8GB，10 轮）：验证损失 1.181 → 0.536，测试损失 0.515；greedy 测试 200 条有效结构率 62%、Top-1 精确匹配 1%、平均组分召回 2%；beam-5 测试 100 条有效结构率 71%、Top-1 精确 2%、Top-5 精确 4%、Top-5 平均组分召回 8%。
-- 输出字段：`input_product`、`reactants`、`candidates`、`valid`、`self_included`、`mean_token_logprob`、`input_max_train_similarity`、`ood_input`、`refused`、`refusal_reasons`；预测反应物包含输入产物自身会被拒答。验证集校准的 OOD 阈值 0.2364、最小平均 token log-prob -0.3504，300 条验证样本拒答率 48.7%。
-- 说明：这是本地小规模单步逆合成基线，精确匹配率仍低；要获得可用精度需要更多 ORD 数据（全量约 240 万条原始反应）、更大模型和更长训练，建议租用云 GPU。模型卡见 `model_cards/retro_baseline.md`。
+- `ord-retro-v3`：全量 ORD 2,429,275 条原始反应，去重、按来源组切分后 train/validation/test = 1,012,101 / 60,080 / 58,828；来源组泄漏与跨切分产物重叠均为 0；719,242 条带条件字段。清洗保留被 ORD 标为 REACTANT 的常见有机反应物，修复了旧版把乙酸等全局剔除的问题。
+- 旧基线 `ord-retro-v2` / 145 万参数模型（6 个 USPTO grants 文件、103,445 条）的指标与报告保留在 `experiments/retro-ord-v2/`（权重已清理）。
+- 44M 模型验证损失 0.6008 → 0.1688（4 轮）；首 500 条测试样本贪心解码结构有效率 97%、Top-1 精确 9.2%；beam-5 评估（100 条验证 / 100 条测试）：验证有效 99%、Top-1 10%、Top-5 24%，测试有效 98%、Top-1 12%、Top-5 20%，Top-5 组分召回 36.7%（旧模型 8%）。
+- 规则模板 `src/chem_ai/chemistry/retrosynthesis_templates.py` 为酯/酰胺水解断键提供透明候选（界面标注“规则模板”），与模型候选合并去重；例如 `CC(=O)Oc1ccccc1` 首选 `CC(=O)O.Oc1ccccc1`（乙酸 + 苯酚），随后是模型给出的乙酸酐/乙酰氯 + 苯酚候选。
+- 条件模型 `experiments/condition-retro-v1/`：测试集溶剂 Top-3 命中 68.7%、试剂/催化剂 Top-3 命中 84.6%、温度 MAE 36.6°C、时间 MAE 7.23 小时（时间 R² 接近 0，可靠性低）；概率低于 0.1 的建议不展示。条件仅为 ORD 统计建议，非实验确认。
+- OOD/拒答策略位于 `experiments/retro-ord-v3/ood_detector/` 与 `refusal_policy.json`（Tanimoto 阈值 0.2121、最小平均 token log-prob -0.1505，100 条验证样本拒答率 19%）；预测前体包含目标产物本身仍会拒答。模型卡见 `model_cards/retro_v3.md` 与 `model_cards/condition_retro_v1.md`。
 
 ## 逆合成 WebUI（浏览器绘制结构式）
 
-`src/chem_ai/serving/webui.py` 提供本地 Web 服务，直接提供完整的 Reactio Draw 页面（`src/chem_ai/web/vendor/reactio/`，MPL-2.0，来源 `Paivel/reactio-draw`），并在其右侧边栏注入“逆合成”标签页；不使用 iframe 嵌套。前端逻辑在 `src/chem_ai/web/retro_panel.js` 与 `retro_panel.css`，通过同页的 `window.ReactioAPI` 读写画布。可以在 Reactio Draw 主画布中绘制目标产物或从 SMILES 载入，然后调用 `ord-retro-v2` 检查点做单步逆合成分析：
+`src/chem_ai/serving/webui.py` 提供本地 Web 服务，直接提供完整的 Reactio Draw 页面（`src/chem_ai/web/vendor/reactio/`，MPL-2.0，来源 `Paivel/reactio-draw`），并在其右侧边栏注入“逆合成”标签页；不使用 iframe 嵌套。前端逻辑在 `src/chem_ai/web/retro_panel.js` 与 `retro_panel.css`，通过同页的 `window.ReactioAPI` 读写画布。可以在 Reactio Draw 主画布中绘制目标产物或从 SMILES 载入，然后调用 `ord-retro-v3` 检查点做单步逆合成分析：
 
 ```bash
 uv run --no-sync --with 'D:/Downloads/torch-2.14.1+cu130-cp312-cp312-win_amd64.whl' \
   python -m chem_ai.serving.webui \
-  --checkpoint experiments/retro-ord-v2/best.pt --device cuda --port 8765
+  --checkpoint experiments/retro-ord-v3/best.pt --device cuda --port 8765
 ```
 
-浏览器打开 `http://127.0.0.1:8765`，默认选中右侧边栏的“逆合成”标签页，仍可切换到 Reactio Draw 自带的 Analysis、Characters、Labels 等标签页。面板会展示目标产物、预测前体候选、RDKit 渲染的二维结构、平均 token 对数概率、OOD/拒答提示；点击候选原料中的片段会直接更新主画布并把它设为下一轮目标，手动逐级探索多步路线。可在 Reactio Draw 画布上继续编辑结构，再点击“分析逆合成”重新读取画布。没有 GPU 时可加 `--device cpu`。安装脚本入口后也可使用 `chem-ai-webui`。API：`GET /api/status`、`GET /api/render?smiles=...`、`POST /api/retrosynthesis`（JSON：`{"smiles": "...", "beam_size": 5}`）。服务默认仅监听 `127.0.0.1`，不依赖额外 Python Web 框架。
+浏览器打开 `http://127.0.0.1:8765`，默认选中右侧边栏的“逆合成”标签页，仍可切换到 Reactio Draw 自带的 Analysis、Characters、Labels 等标签页。面板会展示目标产物、预测前体候选、RDKit 渲染的二维结构、平均 token 对数概率、OOD/拒答提示、规则模板标记与条件建议；点击候选原料中的片段会直接更新主画布并把它设为下一轮目标，手动逐级探索多步路线。可在 Reactio Draw 画布上继续编辑结构，再点击“分析逆合成”重新读取画布。没有 GPU 时可加 `--device cpu`。安装脚本入口后也可使用 `chem-ai-webui`。API：`GET /api/status`、`GET /api/render?smiles=...`、`POST /api/retrosynthesis`（JSON：`{"smiles": "...", "beam_size": 5}`）。服务默认仅监听 `127.0.0.1`，不依赖额外 Python Web 框架。
 
 ## 数据与许可清单
 
@@ -233,28 +276,32 @@ uv run --no-sync --with 'D:/Downloads/torch-2.14.1+cu130-cp312-cp312-win_amd64.w
 uv run --no-sync pytest -q
 ```
 
-当前 24 项单元测试覆盖 SMILES 标准化、切分确定性（含时间切分）、图/共享模型四任务前向、共享编码器真实任务损失可训练性、统一评估/自助法置信区间、候选约束、Tanimoto OOD 检测与拒答策略、低置信度审核覆盖、产物多产物/立体化学诊断、条件与产率约束/校准、统一 `DatasetConnector` 接口、主动学习采样策略、候选状态数据结构和审核队列更新，以及逆合成 WebUI 的静态/API 服务、Reactio Draw 页面注入、RDKit SVG 渲染、推理字段与自包含产物拒答。CI 配置见 `.github/workflows/ci.yml`（`uv lock --check`、ruff lint/format、compileall、pytest），`ruff` 已加入 dev 依赖并写入 `uv.lock`。`src/chem_ai/evaluation/framework.py` 提供 `PredictionRecord`、回归/区间/二分类/比率指标、bootstrap 置信区间和带版本号的评估报告结构；`src/chem_ai/evaluation/ood.py` 与 `confidence.py` 提供 OOD 检测和低置信度拒答；`chem_ai.ingestion.ord_connector` 提供 ORD 的 `manifest/verify/download/parse` 统一入口与 JSONL 采集日志。各模型适用范围与失败模式见 `model_cards/`。
+当前 27 项单元测试覆盖 SMILES 标准化、切分确定性（含时间切分）、图/共享模型四任务前向、共享编码器真实任务损失可训练性、统一评估/自助法置信区间、候选约束、Tanimoto OOD 检测与拒答策略、低置信度审核覆盖、产物多产物/立体化学诊断、条件与产率约束/校准、统一 `DatasetConnector` 接口、主动学习采样策略、候选状态数据结构和审核队列更新、逆合成条件预测，以及逆合成 WebUI 的静态/API 服务、Reactio Draw 页面注入、RDKit SVG 渲染、规则模板候选、推理字段与自包含产物拒答。CI 配置见 `.github/workflows/ci.yml`（`uv lock --check`、ruff lint/format、compileall、pytest），`ruff` 已加入 dev 依赖并写入 `uv.lock`。`src/chem_ai/evaluation/framework.py` 提供 `PredictionRecord`、回归/区间/二分类/比率指标、bootstrap 置信区间和带版本号的评估报告结构；`src/chem_ai/evaluation/ood.py` 与 `confidence.py` 提供 OOD 检测和低置信度拒答；`chem_ai.ingestion.ord_connector` 提供 ORD 的 `manifest/verify/download/parse` 统一入口与 JSONL 采集日志。各模型适用范围与失败模式见 `model_cards/`。
 
 ## 本地推理与评估
 
-单条推理：
+当前保留的 44M 逆合成模型权重为 `experiments/retro-ord-v3/best.pt`（同目录包含 `condition_model.joblib`、`ood_detector/` 与 `refusal_policy.json`）。产物预测、产率、条件与旧逆合成基线的 `.pt` 权重已在清理中删除，指标与报告保留在 `experiments/`。
+
+单条逆合成推理（包含模板候选与条件建议）：
 
 ```bash
 uv run --no-sync --with 'D:/Downloads/torch-2.14.1+cu130-cp312-cp312-win_amd64.whl' \
-  chem-ai-train --checkpoint experiments/product-ord-full-local/best.pt \
-  --input '<反应物和试剂 SMILES>'
+  python -m chem_ai.training.retro \
+  --checkpoint experiments/retro-ord-v3/best.pt \
+  --input "CC(=O)Oc1ccccc1" --beam-size 5 --device cuda
 ```
 
 固定样本评估：
 
 ```bash
 uv run --no-sync --with 'D:/Downloads/torch-2.14.1+cu130-cp312-cp312-win_amd64.whl' \
-  chem-ai-train --checkpoint experiments/product-ord-full-local/best.pt \
-  --data data/splits/ord-full-v1 --max-examples 500 \
-  --output experiments/product-ord-full-local
+  python -m chem_ai.training.retro \
+  --checkpoint experiments/retro-ord-v3/best.pt \
+  --data data/splits/ord-retro-v3 --max-examples 500 --max-eval 100 \
+  --beam-size 5 --output experiments/retro-ord-v3 --device cuda
 ```
 
-推理以 JSON 返回 `product` 和 `valid`；评估以 JSON 返回 loss、结构有效率和 Top-1 exact。若模型输出未通过 RDKit 结构解析，`product` 为 `null`。
+推理以 JSON 返回 `input_product`、`reactants`、`candidates`（含 `source=template/model`、`rule_label`、`mean_token_logprob`、`conditions`）、`valid`、`self_included`、`refused`、`refusal_reasons` 等字段；评估输出 loss、结构有效率和 Top-1/Top-5 精确匹配率、组分召回率与 bootstrap 置信区间。
 
 ## 致谢
 

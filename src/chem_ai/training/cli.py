@@ -36,7 +36,7 @@ def positive(value):
     return number
 
 
-def load_rows(directory, max_examples=0, seed=42):
+def load_rows(directory, max_examples=0, seed=42, compact=False):
     manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
     splits = {}
     sampled_counts = {}
@@ -52,6 +52,19 @@ def load_rows(directory, max_examples=0, seed=42):
         with path.open(encoding="utf-8") as file:
             for line in file:
                 row = json.loads(line)
+                if compact:
+                    row = {
+                        key: row[key]
+                        for key in (
+                            "input",
+                            "product",
+                            "group_id",
+                            "source_groups",
+                            "strict_split_group",
+                            "temporal_split_group",
+                        )
+                        if key in row
+                    }
                 total += 1
                 if len(rows) < limit:
                     rows.append(row)
@@ -121,7 +134,7 @@ def loss(model, source, target):
     return F.cross_entropy(logits.flatten(0, 1), target[:, 1:].reshape(-1), ignore_index=PAD, reduction="sum")
 
 
-def train_epoch(model, loader, optimizer, device, amp):
+def train_epoch(model, loader, optimizer, device, amp, scheduler=None):
     model.train()
     total = torch.zeros((), device=device)
     tokens = 0
@@ -136,6 +149,8 @@ def train_epoch(model, loader, optimizer, device, amp):
         (summed / count).backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         optimizer.step()
+        if scheduler is not None:
+            scheduler.step()
         total += summed.detach()
         tokens += count
     average = total.item() / tokens
@@ -375,23 +390,65 @@ def train(args):
         torch.set_float32_matmul_precision("high")
         torch.cuda.reset_peak_memory_stats()
     amp = device.type == "cuda" and torch.cuda.is_bf16_supported() and not args.fp32
-    manifest, splits = load_rows(args.data, args.max_examples, args.seed)
-    vocab = Vocabulary.build(splits["train"])
-    config = {
-        "size": len(vocab.tokens),
-        "width": args.width,
-        "layers": args.layers,
-        "heads": args.heads,
-        "max_source": manifest.get("max_source", 256),
-        "max_target": manifest.get("max_target", 128),
-    }
-    loaders = {
-        split: batches(rows, vocab, args.batch_size, split == "train", args.seed) for split, rows in splits.items()
-    }
+    manifest, splits = load_rows(args.data, args.max_examples, args.seed, compact=not args.report_examples)
+    saved = None
+    if args.resume:
+        saved = torch.load(args.resume, map_location="cpu", weights_only=True)
+        vocab = Vocabulary(saved["tokens"])
+        config = saved["config"]
+    else:
+        vocab = Vocabulary.build(splits["train"])
+        config = {
+            "size": len(vocab.tokens),
+            "width": args.width,
+            "layers": args.layers,
+            "heads": args.heads,
+            "max_source": manifest.get("max_source", 256),
+            "max_target": manifest.get("max_target", 128),
+            "norm_first": args.norm_first,
+        }
+    eval_test_rows = None
+    if args.report_examples:
+        validation_rows = (
+            splits["validation"][: args.validation_examples] if args.validation_examples else splits["validation"]
+        )
+        loaders = {
+            "train": batches(splits["train"], vocab, args.batch_size, True, args.seed),
+            "validation": batches(validation_rows, vocab, args.batch_size, False, args.seed),
+            "test": batches(splits["test"], vocab, args.batch_size, False, args.seed),
+        }
+    else:
+        loaders = {}
+        for split in SPLITS:
+            rows = splits.pop(split)
+            if split == "validation" and args.validation_examples:
+                rows = rows[: args.validation_examples]
+            if split == "test" and args.eval_examples:
+                eval_test_rows = rows[: args.eval_examples]
+            loaders[split] = batches(rows, vocab, args.batch_size, split == "train", args.seed)
+            del rows
     model = ProductTransformer(**config).to(device)
+    if saved is not None:
+        model.load_state_dict(saved["weights"])
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate)
+    total_steps = args.epochs * len(loaders["train"])
+    warmup_steps = min(args.warmup_steps, total_steps)
+    if warmup_steps or args.lr_schedule == "cosine":
+
+        def lr_lambda(step):
+            if warmup_steps and step < warmup_steps:
+                return (step + 1) / warmup_steps
+            if args.lr_schedule != "cosine":
+                return 1.0
+            progress = (step - warmup_steps) / max(total_steps - warmup_steps, 1)
+            return args.min_lr_ratio + (1.0 - args.min_lr_ratio) * 0.5 * (1.0 + math.cos(math.pi * min(progress, 1.0)))
+
+        scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda)
+    else:
+        scheduler = None
     args.output.mkdir(parents=True, exist_ok=False)
     checkpoint = args.output / "best.pt"
+    start_epoch = int(saved.get("epoch", 0)) if saved is not None else 0
     run = {
         "run_id": run_id,
         "started_at_utc": started_at.isoformat(),
@@ -406,13 +463,18 @@ def train(args):
         "device": torch.cuda.get_device_name() if device.type == "cuda" else "cpu",
         "precision": "bf16-autocast" if amp else "fp32",
         "parameters": sum(p.numel() for p in model.parameters()),
+        "resume_from": str(args.resume) if args.resume else None,
+        "resume_start_epoch": start_epoch,
     }
+    if saved is not None:
+        run["resume_initial_validation_loss"] = evaluate(model, loaders["validation"], device)["loss"]
     write_json(args.output / "run.json", run)
     print(json.dumps({key: run[key] for key in ("device", "precision", "parameters")}), flush=True)
     best = float("inf")
     with (args.output / "epochs.jsonl").open("x", encoding="utf-8") as history:
-        for epoch in range(1, args.epochs + 1):
-            metrics = train_epoch(model, loaders["train"], optimizer, device, amp)
+        for offset in range(1, args.epochs + 1):
+            epoch = start_epoch + offset
+            metrics = train_epoch(model, loaders["train"], optimizer, device, amp, scheduler)
             val = evaluate(model, loaders["validation"], device)["loss"]
             metrics.update(epoch=epoch, validation_loss=val)
             print(json.dumps(metrics), flush=True)
@@ -424,7 +486,10 @@ def train(args):
                 save_checkpoint(checkpoint, model, vocab, config, epoch)
     model.load_state_dict(torch.load(checkpoint, map_location="cpu", weights_only=True)["weights"])
     if args.eval_examples:
-        test_loader = batches(splits["test"][: args.eval_examples], vocab, args.batch_size, False, args.seed)
+        if eval_test_rows is not None:
+            test_loader = batches(eval_test_rows, vocab, args.batch_size, False, args.seed)
+        else:
+            test_loader = batches(splits["test"][: args.eval_examples], vocab, args.batch_size, False, args.seed)
     else:
         test_loader = loaders["test"]
     metrics = {
@@ -524,7 +589,7 @@ def predict(args):
 def evaluate_checkpoint(args):
     device = device_for(args.device)
     model, vocab, saved = load_checkpoint(args.checkpoint, device)
-    manifest, splits = load_rows(args.data, args.max_examples, args.seed)
+    manifest, splits = load_rows(args.data, args.max_examples, args.seed, compact=not args.report_examples)
     loaders = {split: batches(rows, vocab, args.batch_size, False, args.seed) for split, rows in splits.items()}
     metrics = {
         "checkpoint": str(args.checkpoint),
@@ -574,9 +639,21 @@ def main():
     parser.add_argument("--layers", type=positive, default=3)
     parser.add_argument("--heads", type=positive, default=4)
     parser.add_argument("--learning-rate", type=float, default=0.0005)
+    parser.add_argument(
+        "--norm-first", action="store_true", help="use Pre-LN transformer layers for stable large-model training"
+    )
+    parser.add_argument("--warmup-steps", type=int, default=0, help="linear learning-rate warmup steps")
+    parser.add_argument("--lr-schedule", choices=("constant", "cosine"), default="constant")
+    parser.add_argument("--min-lr-ratio", type=float, default=0.1, help="final LR ratio for cosine decay")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--cpu-threads", type=positive, default=4)
     parser.add_argument("--max-examples", type=int, default=0, help="per-split reservoir sample; 0 loads every row")
+    parser.add_argument(
+        "--validation-examples",
+        type=int,
+        default=0,
+        help="limit validation rows evaluated each epoch; 0 uses all loaded validation rows",
+    )
     parser.add_argument(
         "--beam-size", type=positive, default=1, help="beam width for checkpoint evaluation; 1 uses greedy decoding"
     )
@@ -594,6 +671,11 @@ def main():
     )
     parser.add_argument("--fp32", action="store_true")
     parser.add_argument("--checkpoint", type=Path)
+    parser.add_argument(
+        "--resume",
+        type=Path,
+        help="continue training from a checkpoint, reusing its model config, vocabulary and epoch numbering",
+    )
     parser.add_argument("--input", help="Dot-separated input SMILES for checkpoint inference")
     parser.add_argument("--ood-detector", type=Path, help="Directory containing OOD detector artifacts")
     parser.add_argument("--refusal-policy", type=Path, help="JSON refusal policy path")

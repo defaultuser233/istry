@@ -545,3 +545,52 @@ def test_review_queue_update_and_experiment_export(tmp_path):
     assert "reviewer" in fields
     with pytest.raises(ValueError):
         update_review(queue, 1, "missing", "accept", "chemist-A", "x")
+
+
+def test_retro_condition_prediction_returns_ranked_conditions():
+    import numpy as np
+
+    from chem_ai.training.condition_retro import predict_conditions
+
+    class FakeClassifier:
+        def __init__(self, probability):
+            self.probability = probability
+
+        def predict_proba(self, matrix):
+            return np.asarray([[1 - self.probability, self.probability]] * matrix.shape[0])
+
+    class FakeRegressor:
+        def __init__(self, value):
+            self.value = value
+
+        def predict(self, matrix):
+            return np.asarray([self.value] * matrix.shape[0])
+
+    bundle = {
+        "feature": {"radius": 2, "n_bits": 64},
+        "solvent_labels": ["CCO", "O"],
+        "reagent_labels": ["CC(=O)Cl", "CCN(CC)CC"],
+        "solvent_models": [FakeClassifier(0.1), FakeClassifier(0.8)],
+        "reagent_models": [FakeClassifier(0.7), FakeClassifier(0.2)],
+        "temperature": {"model": FakeRegressor(25.0), "mean": 0.0, "std": 1.0},
+        "time_hours_log1p": {"model": FakeRegressor(1.0), "mean": 0.0, "std": 1.0},
+        "temperature_range": [-50.0, 300.0],
+        "time_hours_range": [0.0, 168.0],
+    }
+    result = predict_conditions(bundle, "CC(=O)Oc1ccccc1", "CC(=O)O.Oc1ccccc1", top_k=2)
+    assert result["solvents"][0]["smiles"] == "O"
+    assert result["reagents_catalysts"][0]["smiles"] == "CC(=O)Cl"
+    assert result["temperature_c"] == 25.0
+    assert result["time_hours"] > 0
+
+
+def test_retrosynthesis_templates_cover_ester_and_amide_hydrolysis():
+    from chem_ai.chemistry.retrosynthesis_templates import template_candidates
+
+    esters = template_candidates("CC(=O)Oc1ccccc1")
+    assert esters[0]["reactants"] == "CC(=O)O.Oc1ccccc1"
+    assert esters[0]["rule"] == "ester_hydrolysis"
+    amides = template_candidates("CC(=O)Nc1ccc(O)cc1")
+    assert amides[0]["reactants"] == "CC(=O)O.Nc1ccc(O)cc1"
+    assert template_candidates("O=C1CCCCCO1") == []
+    assert template_candidates("not-a-smiles") == []

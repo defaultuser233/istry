@@ -177,6 +177,7 @@ def build_parser():
     parser.add_argument("--beam-size", type=int, default=5)
     parser.add_argument("--ood-detector", type=Path)
     parser.add_argument("--refusal-policy", type=Path)
+    parser.add_argument("--condition-model", type=Path)
     parser.add_argument("--web-dir", type=Path, default=WEB_DIR)
     parser.add_argument("--verbose", action="store_true")
     return parser
@@ -194,6 +195,7 @@ def main(argv=None):
         beam_size=args.beam_size,
         ood_detector=args.ood_detector,
         refusal_policy=args.refusal_policy,
+        condition_model=args.condition_model,
     )
     service.load()
     server = WebUIServer((args.host, args.port), service, args.web_dir)

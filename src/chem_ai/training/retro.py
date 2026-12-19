@@ -7,6 +7,7 @@ import numpy as np
 from rdkit import rdBase
 import torch
 
+from chem_ai.chemistry.retrosynthesis_templates import template_candidates
 from chem_ai.chemistry.smiles import canonical
 from chem_ai.evaluation.confidence import RefusalPolicy, sequence_mean_logprob
 from chem_ai.evaluation.ood import TanimotoOODDetector
@@ -92,6 +93,27 @@ def predict(args):
         raise ValueError("Input product exceeds trained length or has unseen symbols")
     with torch.inference_mode():
         mean_logprob = sequence_mean_logprob(model, ids, token_lists[0], device)
+    template_entries = []
+    for item in template_candidates(source_smiles):
+        template_entries.append(
+            {
+                "smiles": item["reactants"],
+                "raw": item["reactants"],
+                "valid": True,
+                "fragments": len(item["reactants"].split(".")),
+                "source": "template",
+                "rule": item["rule"],
+                "rule_label": item["label"],
+                "mean_token_logprob": None,
+            }
+        )
+    for candidate in candidates:
+        candidate["source"] = "model"
+        candidate["mean_token_logprob"] = mean_logprob
+    template_smiles = {entry["smiles"] for entry in template_entries}
+    candidates = template_entries + [
+        candidate for candidate in candidates if candidate["smiles"] not in template_smiles
+    ]
     top = candidates[0] if candidates else None
     top_metrics = (
         candidate_metrics(
@@ -110,6 +132,9 @@ def predict(args):
     valid = bool(top and top["valid"])
     if policy_path.exists():
         decision = RefusalPolicy.load(policy_path).decide(valid, similarity, logprob)
+        if top and top.get("source") == "template":
+            decision["reasons"] = [reason for reason in decision["reasons"] if reason != "low_sequence_confidence"]
+            decision["refused"] = bool(decision["reasons"])
     else:
         reasons = []
         if not valid:
@@ -124,10 +149,18 @@ def predict(args):
         if "input_product_in_reactants" not in decision["reasons"]:
             decision["reasons"].append("input_product_in_reactants")
         decision["refused"] = True
+    conditions = None
+    condition_path = args.condition_model or Path(args.checkpoint).parent / "condition_model.joblib"
+    if condition_path.exists() and valid and top is not None:
+        from chem_ai.training.condition_retro import load_condition_bundle, predict_conditions
+
+        condition_bundle = load_condition_bundle(condition_path)
+        conditions = predict_conditions(condition_bundle, source_smiles, top["smiles"], top_k=3)
     output = {
         "input_product": source_smiles,
         "reactants": top["smiles"] if valid else None,
         "candidates": candidates,
+        "conditions": conditions,
         "valid": valid,
         "self_included": bool(top_metrics["self_included"]) if top_metrics else False,
         "mean_token_logprob": logprob,
@@ -313,6 +346,7 @@ def main():
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--ood-detector", type=Path)
     parser.add_argument("--refusal-policy", type=Path)
+    parser.add_argument("--condition-model", type=Path)
     args = parser.parse_args()
     if args.beam_size < 1:
         parser.error("--beam-size must be positive")

@@ -5,6 +5,7 @@
 | 任务 | 基线 | 测试数据 | 主要指标 |
 |---|---|---|---|
 | 产物预测 | 约 145.6 万参数字符级 Transformer，10 万抽样训练 | 500 条固定测试样本 | Top-1 0.2%（1/500），结构有效率 71.0%；beam-5 100 条测试 Top-5 2%（2/100） |
+| 产物预测（本地 149M） | 1.49 亿参数 Pre-LN 字符级 Transformer（width 768 / 9 层 / 12 头），10 万抽样 5 轮 + 全量 982,307 条续训至 epoch 10 | 与基线同口径的 500 条测试样本 | Top-1 30.8%（154/500），结构有效率 98.0%（490/500），测试损失 0.1636；验证 loss 0.1644（500 条），5,000 条验证子集 epoch 10 损失 0.1477；测试循环首 500 条 Top-1 16.2% |
 | 产率预测 | 2048-bit Morgan + 条件特征，Random Forest 100 树，固定 1 万条抽样 | 1 万条固定测试样本 | MAE 21.11，RMSE 25.18，R² 0.187，Spearman 0.399 |
 | 条件推荐 | Pfizer 39k HTE，底物+产物 Morgan 特征，MultiOutput RF 50 树 | 2,106 条测试样本（按底物+产物分组） | 溶剂 Top-5 hit 0.637、micro-F1 0.102；温度 MAE 22.38°C |
 | 候选发现 | 近邻反应模板 + Transformer beam-3 + 有效性与新颖性筛选 | 10 条固定测试查询 | 76 个审核候选，结构有效率 100%，约束通过率 80.3%，新颖候选率 34.2%，成对多样性 0.211 |
@@ -42,13 +43,16 @@ HGB 产率基线相对 Random Forest（MAE 21.11、R² 0.187）略有改善；HG
 
 随机 / 骨架 / 来源 / 时间四种切分的对照报告见 `reports/split_comparison_v1.md` 与 `data/splits/ord-full-temporal-v1/manifest.json`。时间切分按来源组最早年份分组：test 2015–2016（91,354 条）、validation 2013–2014（117,786 条）、train 其余及无年份记录（892,593 条），来源组泄漏 0。骨架切分只保证 scaffold 互斥（scaffold 泄漏 0），manifest 记录来源组重叠 58,418，不宣称为来源隔离。
 
-## 单步逆合成基线（产物 → 原料）
+## 单步逆合成（产物 → 原料与条件建议）
 
-- 数据：`data/splits/ord-retro-v1` 从 6 个 USPTO grants 原始 Parquet 扫描 750,594 条反应，抽样/去重并按来源组切分后 104,659 / 13,329 / 13,222；`data/splits/ord-retro-v2` 进一步筛选有机 REACTANT 组分（去除无机盐与常见溶剂/试剂、≤4 组分）得到 103,445 / 13,221 / 13,098，来源组泄漏与跨切分产物重叠均为 0。
-- 模型：约 145 万参数字符级 Transformer，width 128、3 层、4 头，max source 128、max target 192；RTX 5060 8GB、BF16，10 轮，验证损失 1.181 → 0.536，测试损失 0.515。
-- Greedy 测试 200 条：有效结构率 62%，Top-1 精确 1%，平均组分召回 2%；beam-5 测试 100 条：有效结构率 71%，Top-1 精确 2%，Top-5 精确 4%，Top-5 平均组分召回 8%。推理内置 OOD/拒答策略（OOD 阈值 0.2364，最小 token log-prob -0.3504，验证拒答率 48.7%）并拒绝输出包含输入产物自身的候选。
-- 工件：`experiments/retro-ord-v2/`、`model_cards/retro_baseline.md`、`src/chem_ai/datasets/retro.py`、`src/chem_ai/training/retro.py`。
-- 边界：当前为本地小数据/小模型基线，精确匹配率低；可用精度需要全量 ORD 逆合成数据、更大模型与云端训练。
+- 旧基线：`ord-retro-v2`（6 个 USPTO grants 文件，145 万参数）：beam-5 测试 100 条有效结构率 71%、Top-1 2%、Top-5 4%、Top-5 组分召回 8%。
+- 新数据：`ord-retro-v3` 扫描全部 94 个 ORD 文件（2,429,275 条原始反应），保留常见有机反应物并最多 4 组分，最终 1,012,101 / 60,080 / 58,828 条，来源组与跨切分产物泄漏均为 0，719,242 条带条件字段（溶剂/试剂/催化剂/温度/时间）。
+- 新模型：44,374,084 参数字符级 Pre-LN Transformer（width 512 / 6 层 / 8 头），4 轮，验证损失 0.6008 → 0.1688；beam-5 评估（100 条验证 / 100 条测试）：验证有效 99%、Top-1 10%、Top-5 24%、Top-5 组分召回 43.9%；测试有效 98%、Top-1 12%、Top-5 20%、Top-5 组分召回 36.7%。首 500 条测试贪心结构有效率 97%、Top-1 9.2%。
+- 规则模板：`src/chem_ai/chemistry/retrosynthesis_templates.py` 提供酯/酰胺水解逆推候选并与模型合并去重；乙酸苯酯 `CC(=O)Oc1ccccc1` 首选 `CC(=O)O.Oc1ccccc1`（乙酸 + 苯酚），候选明确标注来源。
+- 条件建议：`experiments/condition-retro-v1/` 测试集（8,000 条）溶剂 Top-3 命中 68.7%、试剂/催化剂 Top-3 命中 84.6%、温度 MAE 36.6°C（R² 0.316）、时间 MAE 7.23 小时（R² -0.048）；概率 <0.1 的条目隐藏，输出标注为数据驱动建议。
+- OOD/拒答：Tanimoto 阈值 0.2121、最小平均 token log-prob -0.1505（90% 置信覆盖），100 条验证样本拒答率 19%。
+- 工件：`data/splits/ord-retro-v3/`、`experiments/retro-ord-v3/`、`experiments/condition-retro-v1/`、`model_cards/retro_v3.md`、`model_cards/condition_retro_v1.md`。
+- 边界：Top-1 精确匹配仍只有 10–12%；模板只覆盖酯/酰胺；条件（尤其时间与试剂类别）置信度有限，需化学人员复核。
 
 ## 解释边界
 

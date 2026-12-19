@@ -2,6 +2,7 @@ import argparse
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 import json
+import math
 from pathlib import Path
 import random
 import shutil
@@ -71,6 +72,68 @@ def reactant_smiles(reaction):
     return canonical(".".join(sorted(reactants)))
 
 
+def condition_info(reaction):
+    reagents = set()
+    catalysts = set()
+    solvents = set()
+    for reaction_input in reaction.inputs.values():
+        for component in reaction_input.components:
+            smiles = smiles_from_compound(component)
+            normalized = canonical(smiles) if smiles else None
+            if not normalized:
+                continue
+            role = component.reaction_role
+            if role == ReactionRole.REAGENT:
+                reagents.add(normalized)
+            elif role == ReactionRole.CATALYST:
+                catalysts.add(normalized)
+            elif role == ReactionRole.SOLVENT:
+                solvents.add(normalized)
+    temperature_c = None
+    if reaction.conditions.HasField("temperature") and reaction.conditions.temperature.HasField("setpoint"):
+        setpoint = reaction.conditions.temperature.setpoint
+        if setpoint.HasField("value"):
+            value = float(setpoint.value)
+            unit = setpoint.TemperatureUnit.Name(setpoint.units)
+            if unit == "FAHRENHEIT":
+                value = (value - 32) * 5 / 9
+            elif unit == "KELVIN":
+                value -= 273.15
+            if math.isfinite(value):
+                temperature_c = value
+    time_hours = None
+    for outcome in reaction.outcomes:
+        if outcome.HasField("reaction_time") and outcome.reaction_time.HasField("value"):
+            value = float(outcome.reaction_time.value)
+            unit = outcome.reaction_time.TimeUnit.Name(outcome.reaction_time.units)
+            scale = {"DAY": 24.0, "HOUR": 1.0, "MINUTE": 1 / 60, "SECOND": 1 / 3600}.get(unit)
+            if scale is not None and math.isfinite(value * scale):
+                time_hours = value * scale
+            break
+    return {
+        "reagents": sorted(reagents),
+        "catalysts": sorted(catalysts),
+        "solvents": sorted(solvents),
+        "temperature_c": temperature_c,
+        "time_hours": time_hours,
+    }
+
+
+def has_conditions(conditions):
+    if not conditions:
+        return False
+    return any(conditions.get(key) for key in ("reagents", "catalysts", "solvents", "temperature_c", "time_hours"))
+
+
+def merge_condition_variant(row, existing):
+    conditions = row.get("conditions") or {}
+    if not has_conditions(conditions):
+        return
+    variants = existing.setdefault("condition_variants", [])
+    if conditions not in variants and len(variants) < 8:
+        variants.append(conditions)
+
+
 def reaction_group(reaction, dataset_id):
     reaction_id = reaction.reaction_id.strip()
     patent = reaction.provenance.patent.strip().upper()
@@ -124,6 +187,7 @@ def extract_row(reaction, dataset_id, dataset_name, source_file, max_source, max
             }
         ],
         "duplicate_source_count": 1,
+        "conditions": condition_info(reaction),
     }
 
 
@@ -142,10 +206,12 @@ def extract_file(task):
     view = datasets.load_dataset(raw_path)
     rng = random.Random(seed)
     reservoir = []
+    accept_all = limit <= 0
+    sampled = 0
     accepted = 0
     raw_count = 0
     rejections = Counter()
-    with rdBase.BlockLogs():
+    with Path(shard_path).open("w", encoding="utf-8", newline="\n") as file, rdBase.BlockLogs():
         for reaction in view.reactions:
             raw_count += 1
             reason, row = extract_row(
@@ -160,22 +226,26 @@ def extract_file(task):
                 rejections[reason] += 1
                 continue
             accepted += 1
-            if len(reservoir) < limit:
+            if accept_all:
+                file.write(json.dumps(row, separators=(",", ":")) + "\n")
+                sampled += 1
+            elif len(reservoir) < limit:
                 reservoir.append(row)
             else:
                 index = rng.randrange(accepted)
                 if index < limit:
                     reservoir[index] = row
-    with Path(shard_path).open("w", encoding="utf-8", newline="\n") as file:
-        for row in reservoir:
-            file.write(json.dumps(row, separators=(",", ":")) + "\n")
+        if not accept_all:
+            for row in reservoir:
+                file.write(json.dumps(row, separators=(",", ":")) + "\n")
+            sampled = len(reservoir)
     return {
         "source_file": source_file,
         "dataset_id": dataset_id,
         "dataset_name": dataset_name,
         "raw_count": raw_count,
         "accepted": accepted,
-        "sampled": len(reservoir),
+        "sampled": sampled,
         "rejections": dict(rejections),
     }
 
@@ -271,8 +341,11 @@ def build_retro_dataset(args):
             key = (row["input"], row["product"])
             if key in seen:
                 seen[key]["duplicate_source_count"] = seen[key].get("duplicate_source_count", 1) + 1
+                merge_condition_variant(row, seen[key])
                 removed_duplicates += 1
                 continue
+            conditions = row.get("conditions") or {}
+            row["condition_variants"] = [conditions] if has_conditions(conditions) else []
             seen[key] = row
             deduplicated.append(row)
 
@@ -381,8 +454,8 @@ EXCLUDED_FRAGMENT_SMILES = (
 EXCLUDED_FRAGMENTS = {canonical(smiles) for smiles in EXCLUDED_FRAGMENT_SMILES if canonical(smiles)}
 
 
-def keep_organic_fragment(smiles):
-    if smiles in EXCLUDED_FRAGMENTS:
+def keep_organic_fragment(smiles, exclude_common=True):
+    if exclude_common and smiles in EXCLUDED_FRAGMENTS:
         return False
     molecule = Chem.MolFromSmiles(smiles)
     if molecule is None:
@@ -407,7 +480,12 @@ def curate_retro_dataset(args):
             with (input_dir / f"{split}.jsonl").open(encoding="utf-8") as file:
                 for line in file:
                     row = json.loads(line)
-                    fragments = [fragment for fragment in row["product"].split(".") if keep_organic_fragment(fragment)]
+                    exclude_common = not args.keep_common_reactants
+                    fragments = [
+                        fragment
+                        for fragment in row["product"].split(".")
+                        if keep_organic_fragment(fragment, exclude_common=exclude_common)
+                    ]
                     if not fragments:
                         rejections["no_organic_reactant"] += 1
                         continue
@@ -430,8 +508,16 @@ def curate_retro_dataset(args):
         key = (row["input"], row["product"])
         if key in seen:
             seen[key]["duplicate_source_count"] = seen[key].get("duplicate_source_count", 1) + 1
+            for conditions in row.get("condition_variants") or [row.get("conditions") or {}]:
+                variants = seen[key].setdefault("condition_variants", [])
+                if has_conditions(conditions) and conditions not in variants and len(variants) < 8:
+                    variants.append(conditions)
             removed_duplicates += 1
             continue
+        variants = row.get("condition_variants")
+        if not variants:
+            conditions = row.get("conditions") or {}
+            row["condition_variants"] = [conditions] if has_conditions(conditions) else []
         seen[key] = row
         deduplicated.append(row)
     product_splits = {}
@@ -477,8 +563,15 @@ def curate_retro_dataset(args):
         "license": "CC-BY-SA-4.0",
         "input_dataset": str(input_dir),
         "input_manifest_sha256": sha256(input_dir / "manifest.json"),
-        "curation": "organic reactant fragments only; excluded isolated ions/counterions/common solvents and reagents; <= max_reactants",
-        "excluded_fragments": sorted(EXCLUDED_FRAGMENTS),
+        "curation": (
+            "organic reactant fragments only; common reagents/solvents kept when listed as REACTANT; <= max_reactants"
+            if args.keep_common_reactants
+            else "organic reactant fragments only; excluded isolated ions/counterions/common solvents and reagents; <= max_reactants"
+        ),
+        "excluded_fragments": [] if args.keep_common_reactants else sorted(EXCLUDED_FRAGMENTS),
+        "rows_with_conditions": sum(
+            1 for row_list in rows_by_split.values() for row in row_list if row.get("condition_variants")
+        ),
         "rejections": dict(rejections),
         "removed_duplicate_pairs": removed_duplicates,
         "removed_cross_split_product_rows": removed_product_leakage,
@@ -516,6 +609,11 @@ def main():
     parser.add_argument("--curate-input", type=Path)
     parser.add_argument("--curate-output", type=Path, default=Path("data/splits/ord-retro-v2"))
     parser.add_argument("--max-reactants", type=int, default=4)
+    parser.add_argument(
+        "--keep-common-reactants",
+        action="store_true",
+        help="keep common organic reagents/solvents in curated reactant targets when ORD labels them REACTANT",
+    )
     args = parser.parse_args()
     if args.curate_input is not None:
         result = curate_retro_dataset(args)

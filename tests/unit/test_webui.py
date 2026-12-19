@@ -165,3 +165,32 @@ def test_molecule_svg_handles_invalid_smiles():
     assert molecule_svg("not-a-smiles") is None
     svg = molecule_svg("c1ccccc1O", width=300, height=180)
     assert svg and "<svg" in svg
+
+
+def test_retro_service_prepends_template_candidates(tmp_path, monkeypatch):
+    vocab = Vocabulary.build([{"input": "CC(=O)Oc1ccccc1", "product": "CC(=O)OC(C)=O.Oc1ccccc1"}])
+    config = {
+        "size": len(vocab.tokens),
+        "width": 8,
+        "layers": 1,
+        "heads": 2,
+        "max_source": 64,
+        "max_target": 64,
+    }
+    torch.manual_seed(0)
+    model = ProductTransformer(**config)
+    checkpoint = tmp_path / "best.pt"
+    torch.save(
+        {"weights": model.state_dict(), "tokens": list(vocab.tokens), "config": config, "epoch": 1},
+        checkpoint,
+    )
+    service = RetroService(checkpoint=checkpoint, device="cpu", beam_size=1)
+    service.load()
+    monkeypatch.setattr(service.model, "generate", lambda source: [vocab.encode("CC(=O)OC(C)=O.Oc1ccccc1")])
+    result = service.predict("CC(=O)Oc1ccccc1", beam_size=1)
+    assert result["reactants"] == "CC(=O)O.Oc1ccccc1"
+    assert result["candidates"][0]["source"] == "template"
+    assert result["candidates"][0]["rule"] == "ester_hydrolysis"
+    assert result["candidates"][0]["rank"] == 1
+    assert result["candidates"][1]["source"] == "model"
+    assert result["conditions"] is None

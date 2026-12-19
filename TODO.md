@@ -15,6 +15,8 @@
 - [x] 配置 CI（格式化、静态检查、pytest）并保持 `uv.lock` 可复现。
 - [x] 用新实验/训练结果更新模型卡、基准报告和数据卡。
 - [x] 提供 Reactio Draw 右侧边栏逆合成 WebUI（同页 ReactioAPI 读写画布 + 本地推理 API + RDKit 结构渲染）。
+- [x] 在本机 8GB 显存训练并评估 149M 参数产物预测模型，接入 Pre-LN、预热与余弦学习率调度选项。
+- [x] 构建全量 ORD 逆合成数据集 `ord-retro-v3`（含条件字段），训练 44M 逆合成模型与条件预测模型，并在 WebUI/CLI 接入规则模板与条件建议。
 
 ## 阻塞项（需要外部条件）
 
@@ -34,6 +36,7 @@
 | ORD 标准化与切分 | 2,429,275 条原始消息，2,342,288 条可用；train/validation/test 为 982,307 / 60,863 / 58,563 | `data/splits/ord-full-v1/manifest.json`、`quality_report.json` |
 | 严格泛化切分 | source split 来源组泄漏 0（1,100,882/678/173）；scaffold split scaffold 泄漏 0（905,130/89,848/106,755，manifest 如实记录来源组重叠 58,418）；temporal split 来源组泄漏 0 | `data/splits/ord-full-{source,scaffold,temporal}-v1/manifest.json` |
 | 产物预测基线 | 约 146 万参数 Transformer；测试 Top-1 0.2%，结构有效率 71.0%；beam-5 Top-5 2% | `experiments/product-ord-full-local/`、`experiments/product-ord-full-local-beam5/` |
+| 149M 本地产物模型 | 149,260,869 参数 Pre-LN Transformer（width 768 / 9 层 / 12 头）；100k 抽样 5 轮后在全部 982,307 条训练样本上续训至 epoch 10（约 13.9 小时，bf16，峰值保留显存 5.7–6.8GB）；同口径 500 条测试样本验证 loss 0.1644、测试 loss 0.1636、结构有效率 98.0%（490/500）、Top-1 30.8%（154/500），显著优于 1.46M 基线；Post-LN 无预热崩溃对照与 `--resume` 续训流程已保留 | `experiments/product-ord-full-150m-resume2/`、`model_cards/product_150m.md` |
 | 产率预测基线 | Morgan + Random Forest；测试 MAE 21.11、R² 0.187、Spearman 0.399；10%–90% 区间覆盖率 63.5% | `experiments/yield-ord-full-local/` |
 | 条件推荐基线 | Pfizer HTE；测试溶剂 Top-5 hit 0.637、micro-F1 0.102；温度 MAE 22.38°C | `experiments/condition-pfizer-hte-local/` |
 | 新反应候选发现基线 | 代码化候选生成、有效性与约束检查、新颖性/多样性评分、审核表与实验队列 | `experiments/discovery-ord-full-local/`、`src/chem_ai/discovery/` |
@@ -44,7 +47,8 @@
 | 约束、校准与高级基线 | 产率验证集校准区间测试覆盖率 80.34%；条件 Platt ECE 溶剂 0.0274→0.0188；约束检查 0 违规；产率 HGB 测试 MAE 20.77、条件 HGB 试剂/催化剂 micro-F1 0.274 | `experiments/yield-ord-full-local/analysis.json`、`experiments/condition-pfizer-hte-local/metrics.json`、`experiments/{yield-ord-full-local-hgb,condition-pfizer-hte-local-hgb}/` |
 | 时间切分与切分对照 | temporal split 892,593/117,786/91,354（测试 2015–2016，来源组泄漏 0）；随机/骨架/来源/时间同预算 ProductTransformer 对照报告 | `data/splits/ord-full-temporal-v1/manifest.json`、`reports/split_comparison_v1.md` |
 | 单步逆合成基线 | `ord-retro-v2` 数据集 103,445 / 13,221 / 13,098（角色感知、有机组分筛选、零组/产物泄漏）；约 145 万参数 Transformer 验证损失 1.181→0.536；beam-5 测试有效率 71%、Top-1 精确 2%、Top-5 精确 4%、Top-5 组分召回 8%；OOD/拒答策略已接入 | `data/splits/ord-retro-v2/`、`experiments/retro-ord-v2/`、`model_cards/retro_baseline.md`、`src/chem_ai/datasets/retro.py`、`src/chem_ai/training/retro.py` |
-| 逆合成 WebUI | 直接提供 Reactio Draw 完整界面并在右侧边栏注入“逆合成”标签页（非 iframe）；通过同页 `ReactioAPI` 读写画布，支持单步候选、RDKit 结构图、置信度/OOD 提示和片段逐级探索；24 项 pytest 含页面注入/API/渲染/拒答测试 | `src/chem_ai/serving/webui.py`、`src/chem_ai/serving/retro_engine.py`、`src/chem_ai/web/retro_panel.{js,css}`、`tests/unit/test_webui.py` |
+| 全量逆合成与条件建议 | `ord-retro-v3` 全量 ORD：1,012,101 / 60,080 / 58,828（来源组/产物泄漏 0，71.9 万条带条件）；44,374,084 参数 Pre-LN 模型 4 轮验证损失 0.6008→0.1688；beam-5 测试结构有效率 98%、Top-1 12%、Top-5 20%、Top-5 组分召回 36.7%（旧基线 71%/2%/4%/8%）；模板候选支持酯/酰胺水解，乙酸苯酯首选乙酸+苯酚；条件模型溶剂/试剂 Top-3 命中 68.7%/84.6%；OOD/拒答已校准（阈值 0.2121、logprob -0.1505） | `data/splits/ord-retro-v3/`、`experiments/retro-ord-v3/`、`experiments/condition-retro-v1/`、`model_cards/retro_v3.md`、`model_cards/condition_retro_v1.md`、`src/chem_ai/chemistry/retrosynthesis_templates.py` |
+| 逆合成 WebUI | 直接提供 Reactio Draw 完整界面并在右侧边栏注入“逆合成”标签页（非 iframe）；通过同页 `ReactioAPI` 读写画布，支持单步候选、RDKit 结构图、置信度/OOD 提示和片段逐级探索；27 项 pytest 含页面注入/API/渲染/拒答/规则模板测试 | `src/chem_ai/serving/webui.py`、`src/chem_ai/serving/retro_engine.py`、`src/chem_ai/web/retro_panel.{js,css}`、`tests/unit/test_webui.py` |
 | 外部数据库原始下载 | ORD 94 文件 1,285,631,196 字节校验通过；USPTO Figshare 5 文件 1,494,665,893 字节 MD5 校验通过（许可元数据为空，待复核）；ChEMBL 37 PostgreSQL 完整库 2,088,889,426 字节（含文档共 2,088,927,915 字节）SHA-256 校验通过，含 LICENSE/README/checksums | `metadata/ord-data-5274485b...json`、`metadata/uspto-lowe-figshare-5104873.json`、`metadata/chembl-37.json`、`data/raw/{ord-full,uspto,chembl}/` |
 | 工程与文档 | `uv.lock`（含 ruff）、19 项 pytest、ruff lint/format 通过、GitHub CI、统一采集接口、模型卡、数据卡与基准报告 | `.github/workflows/ci.yml`、`pyproject.toml`、`tests/`、`model_cards/`、`reports/data_card_v1.md`、`reports/benchmark_report_v1.md` |
 
