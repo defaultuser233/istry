@@ -177,7 +177,8 @@ uv run --no-sync python -m chem_ai.evaluation.product_diagnostics
 ```bash
 uv run --no-sync --with 'D:/Downloads/torch-2.14.1+cu130-cp312-cp312-win_amd64.whl' \
   python -m chem_ai.evaluation.confidence --experiment experiments/retro-ord-v3 \
-  --checkpoint experiments/retro-ord-v3/best.pt --data data/splits/ord-retro-v3 --device cuda
+  --checkpoint experiments/retro-ord-v3/best.pt --data data/splits/ord-retro-v3 \
+  --max-train 1000 --max-validation 100 --device cuda
 ```
 
 - 产物预测：`report_{validation,test}.json`（500 条/切分）、OOD 检测器 `ood_detector/`、拒答策略 `refusal_policy.json`（OOD Tanimoto 阈值 0.2430、最小平均 token log-prob -0.4750、目标置信覆盖 90%；验证集拒答率 34.4%）。推理命令 `chem-ai-train --checkpoint ... --input ...` 默认读取 checkpoint 同目录 OOD/策略文件并输出 `mean_token_logprob`、`input_max_train_similarity`、`ood_input`、`refused`、`refusal_reasons`。
@@ -198,7 +199,7 @@ uv run --no-sync python -m chem_ai.evaluation.split_comparison
 
 ## 单步逆合成（产物 → 原料与条件建议）
 
-当前默认模型为 `experiments/retro-ord-v3/best.pt`（44,374,084 参数，width 512 / 6 层 / 8 头，Pre-LN），在全部 94 个 ORD 文件构建的 `ord-retro-v3` 上训练：
+当前默认模型为 `experiments/retro-ord-v3/best.pt`（44,374,084 参数，width 512 / 6 层 / 8 头，Pre-LN，第 10 轮权重），在全部 94 个 ORD 文件构建的 `ord-retro-v3` 上训练：初始 4 轮，再分三段各 2 轮续训，共 10 轮。
 
 ```bash
 # 1. 扫描全部 94 个 ORD 原始文件，提取产物→反应物及条件字段
@@ -213,13 +214,24 @@ uv run --no-sync python -m chem_ai.datasets.retro \
   --curate-output data/splits/ord-retro-v3 \
   --keep-common-reactants --max-reactants 4 --max-source 128 --max-target 192
 
-# 3. 训练 44M 逆合成模型（RTX 5060 8GB，4 轮约 2.65 小时）
+# 3. 训练 44M 逆合成模型（RTX 5060 8GB，首阶段 4 轮约 2.65 小时）
 uv run --no-sync --with 'D:/Downloads/torch-2.14.1+cu130-cp312-cp312-win_amd64.whl' \
   python -m chem_ai.training.cli \
   --data data/splits/ord-retro-v3 --output experiments/retro-ord-v3 \
   --max-examples 0 --epochs 4 --batch-size 48 --width 512 --layers 6 --heads 8 \
   --learning-rate 0.0003 --norm-first --warmup-steps 500 --lr-schedule cosine \
   --validation-examples 5000 --eval-examples 500 --report-examples 0 --device cuda
+
+# 3b. 续训 6 轮到第 10 轮（3 段各 2 轮，约 4.0 小时；学习率 1e-4）
+uv run --no-sync --with 'D:/Downloads/torch-2.14.1+cu130-cp312-cp312-win_amd64.whl' \
+  python -m chem_ai.training.cli \
+  --data data/splits/ord-retro-v3 --output experiments/retro-ord-v3-resume1 \
+  --resume experiments/retro-ord-v3/best.pt --max-examples 0 --epochs 2 \
+  --batch-size 48 --learning-rate 0.0001 --warmup-steps 200 \
+  --lr-schedule cosine --min-lr-ratio 0.1 \
+  --validation-examples 5000 --eval-examples 500 --device cuda
+# 之后将 --resume 依次改为 resume1/best.pt、resume2/best.pt，
+# --output 依次改为 experiments/retro-ord-v3-resume2、resume3 再运行两次
 
 # 4. 训练条件预测模型并放到 checkpoint 同目录
 uv run --no-sync python -m chem_ai.training.condition_retro \
@@ -243,10 +255,10 @@ uv run --no-sync --with 'D:/Downloads/torch-2.14.1+cu130-cp312-cp312-win_amd64.w
 
 - `ord-retro-v3`：全量 ORD 2,429,275 条原始反应，去重、按来源组切分后 train/validation/test = 1,012,101 / 60,080 / 58,828；来源组泄漏与跨切分产物重叠均为 0；719,242 条带条件字段。清洗保留被 ORD 标为 REACTANT 的常见有机反应物，修复了旧版把乙酸等全局剔除的问题。
 - 旧基线 `ord-retro-v2` / 145 万参数模型（6 个 USPTO grants 文件、103,445 条）的指标与报告保留在 `experiments/retro-ord-v2/`（权重已清理）。
-- 44M 模型验证损失 0.6008 → 0.1688（4 轮）；首 500 条测试样本贪心解码结构有效率 97%、Top-1 精确 9.2%；beam-5 评估（100 条验证 / 100 条测试）：验证有效 99%、Top-1 10%、Top-5 24%，测试有效 98%、Top-1 12%、Top-5 20%，Top-5 组分召回 36.7%（旧模型 8%）。
+- 44M 模型训练 10 轮（首阶段 4 轮 + 续训 6 轮）：验证损失 0.3254 → 0.1474（训练损失 0.6008 → 0.1589；第 7、9 轮因余弦学习率重置略有回升）；首 500 条测试样本贪心解码 loss 0.1625 → 0.1382、结构有效率 97% → 98.6%、Top-1 精确 9.2% → 11.2%；beam-5 评估（100 条验证 / 100 条测试）：验证有效 100%、Top-1 13%、Top-5 25%，测试有效 99%、Top-1 16%、Top-5 26%，Top-5 组分召回 40.0%（验证 46.1%；旧模型 8%）。
 - 规则模板 `src/chem_ai/chemistry/retrosynthesis_templates.py` 为酯/酰胺水解断键提供透明候选（界面标注“规则模板”），与模型候选合并去重；例如 `CC(=O)Oc1ccccc1` 首选 `CC(=O)O.Oc1ccccc1`（乙酸 + 苯酚），随后是模型给出的乙酸酐/乙酰氯 + 苯酚候选。
 - 条件模型 `experiments/condition-retro-v1/`：测试集溶剂 Top-3 命中 68.7%、试剂/催化剂 Top-3 命中 84.6%、温度 MAE 36.6°C、时间 MAE 7.23 小时（时间 R² 接近 0，可靠性低）；概率低于 0.1 的建议不展示。条件仅为 ORD 统计建议，非实验确认。
-- OOD/拒答策略位于 `experiments/retro-ord-v3/ood_detector/` 与 `refusal_policy.json`（Tanimoto 阈值 0.2121、最小平均 token log-prob -0.1505，100 条验证样本拒答率 19%）；预测前体包含目标产物本身仍会拒答。模型卡见 `model_cards/retro_v3.md` 与 `model_cards/condition_retro_v1.md`。
+- OOD/拒答策略位于 `experiments/retro-ord-v3/ood_detector/` 与 `refusal_policy.json`（Tanimoto 阈值 0.2121、最小平均 token log-prob -0.1459，90% 覆盖、99 个校准点；100 条验证样本结构有效 99%、拒答率 13%）；预测前体包含目标产物本身仍会拒答。模型卡见 `model_cards/retro_v3.md` 与 `model_cards/condition_retro_v1.md`。
 
 ## 逆合成 WebUI（浏览器绘制结构式）
 
