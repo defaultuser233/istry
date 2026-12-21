@@ -1,5 +1,7 @@
 # Model Card — Single-Step Retrosynthesis v3 (44M, Full ORD)
 
+> Superseded by `model_cards/retro_v4.md` (ChEMBL molecular pretraining + ORD/USPTO fine-tuning).
+
 ## Version and provenance
 
 - Model: character-level SMILES encoder-decoder Transformer (`ProductTransformer`), 44,374,084 parameters, width 512, 6 encoder/decoder layers, 8 heads, Pre-LN (`norm_first=True`), max source 128, max target 192.
@@ -44,7 +46,7 @@ Compared with the epoch-4 model: test valid 98% → 99%, Top-1 12% → 16%, Top-
 
 ## Condition suggestions
 
-- `experiments/condition-retro-v1/condition_model.joblib` (copied into `experiments/retro-ord-v3/`) predicts solvents, reagents/catalysts, temperature, and time from product + top reactants (Morgan fingerprints, 1024 bits each).
+- `experiments/condition-retro-v1/condition_model.joblib` (copied into `experiments/retro-ord-v3/`) predicts solvents, reagents/catalysts, temperature, and time from product + candidate reactants (Morgan fingerprints, 1024 bits each). During inference, every valid candidate is scored with its own reactants, and the WebUI renders a separate condition block inside each candidate card; the top-level `conditions` field keeps a copy of the top candidate for API compatibility.
 - Test metrics (8,000 examples): solvent Top-3 hit 68.7%, micro-F1 0.229; reagent/catalyst Top-3 hit 84.6%, micro-F1 0.309; temperature MAE 36.6°C, R² 0.316; time MAE 7.23 h, R² -0.048.
 - Probabilities below 0.1 are suppressed to avoid low-confidence noise; predictions are data-driven suggestions only and are not experimentally verified. Reagent/catalyst labels are dominated by metal-catalyzed coupling datasets in ORD, so suggestions for esterification may be incomplete or biased.
 
@@ -57,7 +59,7 @@ uv run --no-sync --with 'D:/Downloads/torch-2.14.1+cu130-cp312-cp312-win_amd64.w
   --checkpoint experiments/retro-ord-v3/best.pt \
   --input "CC(=O)Oc1ccccc1" --beam-size 5 --device cuda
 
-# WebUI (default checkpoint is now experiments/retro-ord-v3/best.pt)
+# WebUI with this v3 baseline checkpoint (new default is experiments/retro-ord-uspto-pretrain-v2/best.pt)
 uv run --no-sync --with 'D:/Downloads/torch-2.14.1+cu130-cp312-cp312-win_amd64.whl' \
   python -m chem_ai.serving.webui \
   --checkpoint experiments/retro-ord-v3/best.pt --device cuda --port 8765

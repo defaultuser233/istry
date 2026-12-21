@@ -3,7 +3,7 @@
 ## Version and provenance
 
 - Model: char-level SMILES encoder-decoder Transformer, 149,260,869 parameters (`ProductTransformer`, width 768, 9 encoder/decoder layers, 12 heads, Pre-LN).
-- Final checkpoint: `experiments/product-ord-full-150m-resume2/best.pt` (`run_id=add44e44c9b542558995b95232ab53cf`, epoch 10); this weight file (~597MB) was removed during the workspace weight cleanup, while `metrics.json`, `evaluation.json`, `run.json` and logs are retained. The retained local model weight is `experiments/retro-ord-v3/best.pt` (44M retrosynthesis model).
+- Final checkpoint: `experiments/product-ord-full-150m-resume2/best.pt` (`run_id=add44e44c9b542558995b95232ab53cf`, epoch 10); this weight file (~597MB) was removed during the workspace weight cleanup, while `metrics.json`, `evaluation.json`, `run.json` and logs are retained. The current default local retrosynthesis weight is `experiments/retro-ord-uspto-pretrain-v2/best.pt` (44M retrosynthesis model, see `model_cards/retro_v4.md`); the previous ORD-only 44M weight remains at `experiments/retro-ord-v3/best.pt`.
 - Training lineage:
   1. `experiments/product-ord-full-150m` — 100k reservoir sample, epochs 1–5, lr=3e-4, 500-step warmup + cosine; validation loss 0.5012 at epoch 5.
   2. `experiments/product-ord-full-150m-resume1` — resumed from epoch 5 on the full 982,307-row train split, lr=2e-4, 500-step warmup + cosine; completed epochs 6–8 (validation loss 0.4426 → 0.3721 → 0.2470), interrupted during epoch 9.

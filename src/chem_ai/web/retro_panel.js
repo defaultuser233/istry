@@ -93,14 +93,6 @@
           <div class="retro-pills" id="retro-target-pills"></div>
           <p class="retro-note" id="retro-target-note"></p>
         </div>
-        <div class="retro-conditions" id="retro-conditions" hidden>
-          <div class="retro-section-head">
-            <strong>推荐反应条件</strong>
-            <span>数据驱动 · 仅供参考</span>
-          </div>
-          <div class="retro-condition-grid" id="retro-condition-grid"></div>
-          <p class="retro-note" id="retro-condition-note"></p>
-        </div>
         <div class="retro-section-head">
           <strong>候选原料组合</strong>
           <span id="retro-candidates-meta"></span>
@@ -417,6 +409,8 @@
     }
 
     card.appendChild(details);
+    const conditionsBlock = buildConditionsBlock(candidate.conditions);
+    if (conditionsBlock) card.appendChild(conditionsBlock);
     return card;
   }
 
@@ -443,17 +437,16 @@
     grid.appendChild(row);
   }
 
-  function renderConditions(data) {
-    const conditions = data.conditions;
-    if (!els.conditions) return;
-    if (!conditions) {
-      els.conditions.hidden = true;
-      return;
-    }
-    els.conditions.hidden = false;
-    els.conditionGrid.replaceChildren();
-    renderConditionRow(els.conditionGrid, "溶剂", conditions.solvents || []);
-    renderConditionRow(els.conditionGrid, "试剂/催化剂", conditions.reagents_catalysts || []);
+  function buildConditionsBlock(conditions) {
+    if (!conditions) return null;
+    const block = el("div", "retro-conditions retro-candidate-conditions");
+    const head = el("div", "retro-section-head");
+    head.appendChild(el("strong", "", "推荐反应条件"));
+    head.appendChild(el("span", "", "数据驱动 · 仅供参考"));
+    block.appendChild(head);
+    const grid = el("div", "retro-condition-grid");
+    renderConditionRow(grid, "溶剂", conditions.solvents || []);
+    renderConditionRow(grid, "试剂/催化剂", conditions.reagents_catalysts || []);
     const temperature =
       typeof conditions.temperature_c === "number" ? `${formatNumber(conditions.temperature_c, 1)} °C` : null;
     const time =
@@ -464,9 +457,16 @@
     numericValues.appendChild(el("span", "retro-condition-chip", temperature || "温度暂无"));
     numericValues.appendChild(el("span", "retro-condition-chip", time || "时间暂无"));
     numericRow.appendChild(numericValues);
-    els.conditionGrid.appendChild(numericRow);
-    els.conditionNote.textContent =
-      "以上条件由 ORD 历史数据统计预测，针对首选候选原料；实际反应条件需由化学人员结合文献与安全规范确认。";
+    grid.appendChild(numericRow);
+    block.appendChild(grid);
+    block.appendChild(
+      el(
+        "p",
+        "retro-note",
+        "以上条件由 ORD 历史数据统计预测，针对本候选原料组合；实际反应条件需由化学人员结合文献与安全规范确认。",
+      ),
+    );
+    return block;
   }
 
   function renderResult(data) {
@@ -515,8 +515,6 @@
         ? `与训练集最相似产物的 Tanimoto 相似度为 ${formatNumber(data.input_max_train_similarity)}。`
         : "未加载 OOD 检测器。";
     els.targetNote.textContent = `${similarityText} 前体组合按 beam 搜索得分排序。`;
-
-    renderConditions(data);
 
     els.candidates.replaceChildren();
     if (!candidates.length) {
@@ -795,9 +793,6 @@
     els.targetNote = $("retro-target-note");
     els.candidatesMeta = $("retro-candidates-meta");
     els.candidates = $("retro-candidates");
-    els.conditions = $("retro-conditions");
-    els.conditionGrid = $("retro-condition-grid");
-    els.conditionNote = $("retro-condition-note");
     els.toast = $("retro-toast");
 
     bindEvents();

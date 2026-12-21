@@ -17,6 +17,7 @@
 - [x] 提供 Reactio Draw 右侧边栏逆合成 WebUI（同页 ReactioAPI 读写画布 + 本地推理 API + RDKit 结构渲染）。
 - [x] 在本机 8GB 显存训练并评估 149M 参数产物预测模型，接入 Pre-LN、预热与余弦学习率调度选项。
 - [x] 构建全量 ORD 逆合成数据集 `ord-retro-v3`（含条件字段），训练 44M 逆合成模型与条件预测模型，并在 WebUI/CLI 接入规则模板与条件建议。
+- [x] 构建 ChEMBL 分子预训练集 `molecules-chembl-v1` 与 ORD+USPTO Lowe 合并逆合成数据集 `ord-uspto-retro-v1`，完成 44M 分子预训练+逆合成微调（新默认模型 `retro-ord-uspto-pretrain-v2`）。
 
 ## 阻塞项（需要外部条件）
 
@@ -26,7 +27,6 @@
 | 大规模云端预训练/多卡训练 | 本机无法承载长时训练 | 完成小规模原型和显存/吞吐实测后 |
 | 真实实验验证闭环 | 缺少实验合作、人工审核和安全流程 | 建立实验合作与审核流程后 |
 | 文献/补充材料数据 | 需逐来源确认版权与再利用许可 | 记录许可与来源证据后 |
-| 独立 USPTO Figshare 数据 | 许可元数据为空（原始文件已下载并校验，暂不用于训练） | 确认许可或取得授权后 |
 
 ## 已完成里程碑
 
@@ -47,10 +47,10 @@
 | 约束、校准与高级基线 | 产率验证集校准区间测试覆盖率 80.34%；条件 Platt ECE 溶剂 0.0274→0.0188；约束检查 0 违规；产率 HGB 测试 MAE 20.77、条件 HGB 试剂/催化剂 micro-F1 0.274 | `experiments/yield-ord-full-local/analysis.json`、`experiments/condition-pfizer-hte-local/metrics.json`、`experiments/{yield-ord-full-local-hgb,condition-pfizer-hte-local-hgb}/` |
 | 时间切分与切分对照 | temporal split 892,593/117,786/91,354（测试 2015–2016，来源组泄漏 0）；随机/骨架/来源/时间同预算 ProductTransformer 对照报告 | `data/splits/ord-full-temporal-v1/manifest.json`、`reports/split_comparison_v1.md` |
 | 单步逆合成基线 | `ord-retro-v2` 数据集 103,445 / 13,221 / 13,098（角色感知、有机组分筛选、零组/产物泄漏）；约 145 万参数 Transformer 验证损失 1.181→0.536；beam-5 测试有效率 71%、Top-1 精确 2%、Top-5 精确 4%、Top-5 组分召回 8%；OOD/拒答策略已接入 | `data/splits/ord-retro-v2/`、`experiments/retro-ord-v2/`、`model_cards/retro_baseline.md`、`src/chem_ai/datasets/retro.py`、`src/chem_ai/training/retro.py` |
-| 全量逆合成与条件建议 | `ord-retro-v3` 全量 ORD：1,012,101 / 60,080 / 58,828（来源组/产物泄漏 0，71.9 万条带条件）；44,374,084 参数 Pre-LN 模型 10 轮（4+6 续训）验证损失 0.3254→0.1474；beam-5 测试结构有效率 99%、Top-1 16%、Top-5 26%、Top-5 组分召回 40.0%（旧基线 71%/2%/4%/8%）；模板候选支持酯/酰胺水解，乙酸苯酯首选乙酸+苯酚；条件模型溶剂/试剂 Top-3 命中 68.7%/84.6%；OOD/拒答已校准（阈值 0.2121、logprob -0.1459） | `data/splits/ord-retro-v3/`、`experiments/retro-ord-v3/`、`experiments/condition-retro-v1/`、`model_cards/retro_v3.md`、`model_cards/condition_retro_v1.md`、`src/chem_ai/chemistry/retrosynthesis_templates.py` |
-| 逆合成 WebUI | 直接提供 Reactio Draw 完整界面并在右侧边栏注入“逆合成”标签页（非 iframe）；通过同页 `ReactioAPI` 读写画布，支持单步候选、RDKit 结构图、置信度/OOD 提示和片段逐级探索；27 项 pytest 含页面注入/API/渲染/拒答/规则模板测试 | `src/chem_ai/serving/webui.py`、`src/chem_ai/serving/retro_engine.py`、`src/chem_ai/web/retro_panel.{js,css}`、`tests/unit/test_webui.py` |
-| 外部数据库原始下载 | ORD 94 文件 1,285,631,196 字节校验通过；USPTO Figshare 5 文件 1,494,665,893 字节 MD5 校验通过（许可元数据为空，待复核）；ChEMBL 37 PostgreSQL 完整库 2,088,889,426 字节（含文档共 2,088,927,915 字节）SHA-256 校验通过，含 LICENSE/README/checksums | `metadata/ord-data-5274485b...json`、`metadata/uspto-lowe-figshare-5104873.json`、`metadata/chembl-37.json`、`data/raw/{ord-full,uspto,chembl}/` |
-| 工程与文档 | `uv.lock`（含 ruff）、19 项 pytest、ruff lint/format 通过、GitHub CI、统一采集接口、模型卡、数据卡与基准报告 | `.github/workflows/ci.yml`、`pyproject.toml`、`tests/`、`model_cards/`、`reports/data_card_v1.md`、`reports/benchmark_report_v1.md` |
+| 分子预训练与全量逆合成 | ChEMBL 37 `molecules-chembl-v1` 2,668,711 个唯一分子（2,135,102 / 266,725 / 266,884，剔除 131,130 个 ORD 验证/测试重叠分子），44M 掩码 SMILES 预训练 3 轮，验证损失 0.0456→0.0202、测试 0.0205；`ord-uspto-retro-v1` = ORD 1,012,101 + USPTO Lowe 420,912 = 1,433,013 条训练（验证/测试保持 ORD 60,080/58,828，泄漏 0）；新默认 44M v4 微调 6 轮验证损失 0.1308，beam-5 测试有效 99%、Top-1 13%、Top-5 28%、Top-5 组分召回 43.8%，500 条贪心 Top-1 12.0%、有效率 99.2%（旧 ORD-only 基线 Top-1 16%、Top-5 26%、召回 40.0%）；OOD/拒答校准阈值 0.2115、logprob -0.1014，验证拒答率 14%；模板候选与逐候选条件建议保留 | `data/splits/{molecules-chembl-v1,ord-uspto-retro-v1,ord-retro-v3}/`、`experiments/{molecule-pretrain-44m-v1,retro-ord-uspto-pretrain-v1,retro-ord-uspto-pretrain-v2,retro-ord-v3,condition-retro-v1}/`、`model_cards/{retro_v4,retro_v3,condition_retro_v1}.md`、`src/chem_ai/datasets/{molecules,uspto_lowe}.py`、`src/chem_ai/training/pretrain.py` |
+| 逆合成 WebUI | 直接提供 Reactio Draw 完整界面并在右侧边栏注入“逆合成”标签页（非 iframe）；通过同页 `ReactioAPI` 读写画布，支持单步候选、RDKit 结构图、置信度/OOD 提示、逐候选条件与片段逐级探索；31 项 pytest 含页面注入/API/渲染/拒答/规则模板测试 | `src/chem_ai/serving/webui.py`、`src/chem_ai/serving/retro_engine.py`、`src/chem_ai/web/retro_panel.{js,css}`、`tests/unit/test_webui.py` |
+| 外部数据库原始下载 | ORD 94 文件 1,285,631,196 字节校验通过；USPTO Figshare 5 文件 1,494,665,893 字节 MD5 校验通过（许可字段为空，所有者确认本地研究使用）；ChEMBL 37 PostgreSQL 完整库 2,088,889,426 字节与 `chembl_37_chemreps.txt.gz` 279 MB SHA-256 校验通过 | `metadata/ord-data-5274485b...json`、`metadata/uspto-lowe-figshare-5104873.json`、`metadata/chembl-37.json`、`data/raw/{ord-full,uspto,chembl}/` |
+| 工程与文档 | `uv.lock`（含 ruff）、31 项 pytest、ruff lint/format 通过、GitHub CI、统一采集接口、模型卡、数据卡与基准报告 | `.github/workflows/ci.yml`、`pyproject.toml`、`tests/`、`model_cards/`、`reports/data_card_v1.md`、`reports/benchmark_report_v1.md` |
 
 ## 阶段路线图
 

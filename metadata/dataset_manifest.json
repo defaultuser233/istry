@@ -214,27 +214,117 @@
       "product_overlap_across_splits": 0,
       "max_source": 128,
       "max_target": 192
+    },
+    "ord-retro-v3": {
+      "manifest": "data\\splits\\ord-retro-v3\\manifest.json",
+      "manifest_sha256": "a2a352aae5aaa0ed0e2316d7b8895eddcb136dfcf1c1388ad46eb9e1cb3c83eb",
+      "path": "data\\splits\\ord-retro-v3",
+      "license": "CC-BY-SA-4.0",
+      "mode": "retro",
+      "normalization": "ord-retro-v2-curated",
+      "output_records": 1131009,
+      "revision": "5274485bd65df23794517aef6a3f6e0ac982a8ce",
+      "strict_split_groups": {
+        "test": 7331,
+        "train": 70439,
+        "validation": 7289
+      },
+      "source_group_leakage": 0,
+      "product_overlap_across_splits": 0,
+      "max_source": 128,
+      "max_target": 192,
+      "splits": {
+        "test": {
+          "count": 58828,
+          "sha256": "8f0fcd1d538633f42d033cbdf38b8cdd89464d3449091ec65be50f44afe03d27"
+        },
+        "train": {
+          "count": 1012101,
+          "sha256": "fd90d8f05425d2b1155e2a0d15b188cc5974c84c76ff778b3d865ba877f3e895"
+        },
+        "validation": {
+          "count": 60080,
+          "sha256": "3dfee9400937a8bcf0a95ab97b45c15a04c6f9e68647828836c7ee320ba7b8ce"
+        }
+      }
+    },
+    "molecules-chembl-v1": {
+      "manifest": "data\\splits\\molecules-chembl-v1\\manifest.json",
+      "manifest_sha256": "095b4fc5601f48c9191c183461b6cd560a7db397f1ab40062bdabbf99eb70c67",
+      "path": "data\\splits\\molecules-chembl-v1",
+      "license": "CC-BY-SA-3.0",
+      "mode": "molecule_pretraining",
+      "normalization": "rdkit-canonical-smiles",
+      "output_records": 2668711,
+      "max_length": 126,
+      "excluded_eval_molecules": 299587,
+      "splits": {
+        "test": {
+          "count": 266884,
+          "sha256": "2829267a8543c7974b316edb9a9a188eda5986cb6f005ebeb982ea43da546557"
+        },
+        "train": {
+          "count": 2135102,
+          "sha256": "406cf94055f742681da8a5386c9eef1169e2527f8eef410c0a29271c4b3a1ae1"
+        },
+        "validation": {
+          "count": 266725,
+          "sha256": "e9c8a334ae9d803f9e9f29f0329c872d69f457f43d44b6fc7928310842be1426"
+        }
+      }
+    },
+    "ord-uspto-retro-v1": {
+      "manifest": "data\\splits\\ord-uspto-retro-v1\\manifest.json",
+      "manifest_sha256": "c193750d37caa184b6f799503337bacf8711c85655b2ebdeed10f379882643c6",
+      "path": "data\\splits\\ord-uspto-retro-v1",
+      "license": "ORD CC-BY-SA-4.0; USPTO Lowe Figshare 5104873 (license metadata unverified, owner-confirmed local use)",
+      "mode": "retro",
+      "normalization": "ord-retro-v2-curated+uspto-lowe-organic-filter",
+      "output_records": 1551921,
+      "source_group_leakage": 0,
+      "product_overlap_across_splits": 0,
+      "max_source": 128,
+      "max_target": 192,
+      "ord_train_rows": 1012101,
+      "uspto_written_rows": {
+        "uspto-applications-2001-2016": 340856,
+        "uspto-grants-1976-2016": 80056
+      },
+      "splits": {
+        "test": {
+          "count": 58828,
+          "sha256": "8f0fcd1d538633f42d033cbdf38b8cdd89464d3449091ec65be50f44afe03d27"
+        },
+        "train": {
+          "count": 1433013,
+          "sha256": "a7ddcaa1444a8cddc9cd57b333da132a359040aa3eb4a5c7b56d6f304906ba78"
+        },
+        "validation": {
+          "count": 60080,
+          "sha256": "3dfee9400937a8bcf0a95ab97b45c15a04c6f9e68647828836c7ee320ba7b8ce"
+        }
+      }
     }
   },
-  "generated_utc": "2026-12-17T00:00:00Z",
+  "generated_utc": "2026-12-21T14:01:03Z",
   "licenses_file": "metadata/licenses.yaml",
-  "licenses_sha256": "0fd9cfaf8f6f3106238c70f0a7d7ca39e07072a084ec08d1c7064f115b2136a3",
+  "licenses_sha256": "351384f3921c10aeceb7abe000d6552ad1ed031b109725f022dc0d329a69e61b",
   "schema_version_file": "metadata/schema_version.json",
   "schema_version_sha256": "fb901de60fb5b6128bb626755f138693abe09e31856d7a93f24770cce401a1df",
   "sources_file": "metadata/sources.yaml",
-  "sources_sha256": "e892f46209a17d2c39e83de78c79582b7947693e954b04b6b283716750f14531",
+  "sources_sha256": "8d891500fe58a80b93e4805c14821ee7c814417a0db90b4d73a94d653186cfe4",
   "raw_source_manifests": {
     "uspto_lowe_figshare_5104873": {
       "manifest": "metadata/uspto-lowe-figshare-5104873.json",
-      "sha256": "c0b29a6644622fbd40a32a54847caaf4b6c0a8bca051ca21ebcd854e5746079a",
-      "status": "downloaded_pending_license_review",
+      "sha256": "0fd778a3616db58bb9dd4b65e1c2c51cf29b557ad3acbd0d3c3f8519632ca4cd",
+      "status": "downloaded_owner_confirmed_local_use",
       "bytes": 1494665893
     },
     "chembl_37": {
       "manifest": "metadata/chembl-37.json",
-      "sha256": "2e60dcff0126205a4afe6631f819ea52196b68211d65dfb592e534c4257a2c73",
+      "sha256": "5219c25985b5f58cc8cc871b8938c49eb30f78741b294ae525cf3e96b4cec670",
       "status": "downloaded",
-      "bytes": 2088927915
+      "bytes": 2381468056
     }
   }
 }

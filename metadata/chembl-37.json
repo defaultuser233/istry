@@ -60,8 +60,17 @@
       "bytes": 12208,
       "sha256": "218202b6e5e3747838073b86034c8da29836de6ad239d503cfe91897df8f40c7",
       "verified": true
+    },
+    {
+      "name": "chembl_37_chemreps.txt.gz",
+      "url": "https://ftp.ebi.ac.uk/pub/databases/chembl/ChEMBLdb/latest/chembl_37_chemreps.txt.gz",
+      "path": "data\\raw\\chembl\\chembl_37\\chembl_37_chemreps.txt.gz",
+      "bytes": 292540141,
+      "expected_sha256": "ea6181ce8dc7af41974e35b92e1febb0c9dcbe2c62f7ccc4a5d983ac19f696e7",
+      "sha256": "ea6181ce8dc7af41974e35b92e1febb0c9dcbe2c62f7ccc4a5d983ac19f696e7",
+      "verified": true
     }
   ],
-  "total_bytes": 2088927915,
+  "total_bytes": 2381468056,
   "notes": "Full ChEMBL 37 PostgreSQL database dump downloaded and verified against checksums.txt; LICENSE, README, REQUIRED.ATTRIBUTION, checksums and release notes retained locally. Other format dumps (SQLite/MySQL/SDF/flat files) are not downloaded."
 }

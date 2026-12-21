@@ -47,12 +47,14 @@ HGB 产率基线相对 Random Forest（MAE 21.11、R² 0.187）略有改善；HG
 
 - 旧基线：`ord-retro-v2`（6 个 USPTO grants 文件，145 万参数）：beam-5 测试 100 条有效结构率 71%、Top-1 2%、Top-5 4%、Top-5 组分召回 8%。
 - 新数据：`ord-retro-v3` 扫描全部 94 个 ORD 文件（2,429,275 条原始反应），保留常见有机反应物并最多 4 组分，最终 1,012,101 / 60,080 / 58,828 条，来源组与跨切分产物泄漏均为 0，719,242 条带条件字段（溶剂/试剂/催化剂/温度/时间）。
-- 新模型：44,374,084 参数字符级 Pre-LN Transformer（width 512 / 6 层 / 8 头），10 轮（首阶段 4 轮 + 续训 6 轮），验证损失 0.3254 → 0.1474；beam-5 评估（100 条验证 / 100 条测试）：验证有效 100%、Top-1 13%、Top-5 25%、Top-5 组分召回 46.1%；测试有效 99%、Top-1 16%、Top-5 26%、Top-5 组分召回 40.0%。首 500 条测试贪心结构有效率 98.6%、Top-1 11.2%。
+- 旧 ORD-only 44M 基线：`experiments/retro-ord-v3/`，44,374,084 参数 10 轮，验证损失 0.1474；beam-5 测试有效 99%、Top-1 16%、Top-5 26%、Top-5 组分召回 40.0%；500 条贪心测试有效 98.6%、Top-1 11.2%（`model_cards/retro_v3.md`）。
+- 分子预训练：ChEMBL 37 `data/splits/molecules-chembl-v1` 共 2,668,711 个唯一分子（2,135,102 / 266,725 / 266,884，剔除 131,130 个与 ORD 验证/测试重叠的分子），44M 模型掩码 SMILES 去噪 3 轮，验证损失 0.0456 → 0.0202、测试 0.0205（`experiments/molecule-pretrain-44m-v1/`）。
+- 新默认模型：44,377,159 参数字符级 Pre-LN Transformer（width 512 / 6 层 / 8 头，词表 71），以分子预训练 `init.pt` 初始化，在 `ord-uspto-retro-v1`（ORD 1,012,101 + USPTO Lowe 420,912 = 1,433,013 条训练）上微调 6 轮，验证损失 0.1308；beam-5 评估（100 条验证 / 100 条测试）：验证有效 100%、Top-1 17%、Top-5 29%、Top-5 组分召回 51.2%；测试有效 99%、Top-1 13%、Top-5 28%、Top-5 组分召回 43.8%。500 条贪心测试有效 99.2%、Top-1 12.0%（`experiments/retro-ord-uspto-pretrain-v2/`、`model_cards/retro_v4.md`）。
 - 规则模板：`src/chem_ai/chemistry/retrosynthesis_templates.py` 提供酯/酰胺水解逆推候选并与模型合并去重；乙酸苯酯 `CC(=O)Oc1ccccc1` 首选 `CC(=O)O.Oc1ccccc1`（乙酸 + 苯酚），候选明确标注来源。
 - 条件建议：`experiments/condition-retro-v1/` 测试集（8,000 条）溶剂 Top-3 命中 68.7%、试剂/催化剂 Top-3 命中 84.6%、温度 MAE 36.6°C（R² 0.316）、时间 MAE 7.23 小时（R² -0.048）；概率 <0.1 的条目隐藏，输出标注为数据驱动建议。
-- OOD/拒答：Tanimoto 阈值 0.2121、最小平均 token log-prob -0.1459（90% 置信覆盖、99 个校准点），100 条验证样本结构有效 99%、拒答率 13%。
-- 工件：`data/splits/ord-retro-v3/`、`experiments/retro-ord-v3/`、`experiments/condition-retro-v1/`、`model_cards/retro_v3.md`、`model_cards/condition_retro_v1.md`。
-- 边界：Top-1 精确匹配仍只有 13–16%；模板只覆盖酯/酰胺；条件（尤其时间与试剂类别）置信度有限，需化学人员复核。
+- OOD/拒答：Tanimoto 阈值 0.2115、最小平均 token log-prob -0.1014（90% 置信覆盖、99 个校准点），100 条验证样本结构有效 99%、拒答率 14%。
+- 工件：`data/splits/{ord-retro-v3,molecules-chembl-v1,ord-uspto-retro-v1}/`、`experiments/{retro-ord-v3,molecule-pretrain-44m-v1,retro-ord-uspto-pretrain-v1,retro-ord-uspto-pretrain-v2,condition-retro-v1}/`、`model_cards/{retro_v4,retro_v3,condition_retro_v1}.md`。
+- 边界：Top-1 精确匹配仍只有 13–17%（固定 100 条样本）；模板只覆盖酯/酰胺；USPTO 没有独立留出测试集，验证/测试仍为 ORD；条件（尤其时间与试剂类别）置信度有限，需化学人员复核。
 
 ## 解释边界
 

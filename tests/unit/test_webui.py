@@ -194,3 +194,31 @@ def test_retro_service_prepends_template_candidates(tmp_path, monkeypatch):
     assert result["candidates"][0]["rank"] == 1
     assert result["candidates"][1]["source"] == "model"
     assert result["conditions"] is None
+
+
+def test_retro_service_attaches_conditions_per_candidate(tmp_path, monkeypatch):
+    from chem_ai.training import condition_retro
+
+    service, vocab = build_tiny_service(tmp_path)
+    monkeypatch.setattr(
+        service.model,
+        "generate_beam",
+        lambda source, beam_size, candidate_count: [vocab.encode("CCO"), vocab.encode("CC=O")],
+    )
+    service.condition_bundle = {"fake": True}
+    monkeypatch.setattr(
+        condition_retro,
+        "predict_conditions",
+        lambda bundle, product, reactants, top_k=3: {
+            "solvents": [{"smiles": reactants, "probability": 0.7}],
+            "reagents_catalysts": [],
+            "temperature_c": 25.0,
+            "time_hours": 2.0,
+            "note": "fake",
+        },
+    )
+    result = service.predict("CC(=O)O", beam_size=2)
+    assert len(result["candidates"]) == 2
+    assert result["candidates"][0]["conditions"]["solvents"][0]["smiles"] == result["candidates"][0]["smiles"]
+    assert result["candidates"][1]["conditions"]["solvents"][0]["smiles"] == result["candidates"][1]["smiles"]
+    assert result["conditions"] == result["candidates"][0]["conditions"]

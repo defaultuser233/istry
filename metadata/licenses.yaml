@@ -18,10 +18,11 @@ licenses:
     download_status: downloaded_verified_checksum
   unknown:
     source: USPTO Lowe Figshare article 5104873
-    status: blocked
-    download_status: downloaded_pending_license_review
-    training_status: prohibited_until_license_verified
-    reason: Figshare API metadata has null license name and URL; raw archives downloaded to data/raw/uspto but not used for training.
+    status: unverified_owner_confirmed_local_use
+    download_status: downloaded_verified_checksum
+    training_status: used_for_local_research_at_owner_direction
+    owner_confirmation_utc: "2026-12-20"
+    reason: Figshare API metadata has null license name and URL; the project owner confirmed local research use. Redistribution still requires license review.
   mixed_source_attribution:
     source: PubChem Compound and BioAssay
     status: source_level_review_required

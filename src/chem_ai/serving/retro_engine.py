@@ -15,7 +15,7 @@ from chem_ai.evaluation.ood import TanimotoOODDetector
 from chem_ai.models.product import UNK
 from chem_ai.training.cli import device_for, load_checkpoint
 
-DEFAULT_CHECKPOINT = Path("experiments/retro-ord-v3/best.pt")
+DEFAULT_CHECKPOINT = Path("experiments/retro-ord-uspto-pretrain-v2/best.pt")
 MAX_BEAM_SIZE = 10
 
 

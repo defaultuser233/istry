@@ -351,6 +351,72 @@ def test_retro_candidate_metrics():
     assert not invalid["valid"] and invalid["fragment_f1"] == 0.0
 
 
+def test_retro_cli_attaches_conditions_per_candidate(tmp_path, monkeypatch, capsys):
+    from types import SimpleNamespace
+
+    from chem_ai.models.product import ProductTransformer
+    from chem_ai.training import condition_retro, retro
+
+    vocab = Vocabulary.build([{"input": "CC(=O)O", "product": "CCO"}])
+    config = {
+        "size": len(vocab.tokens),
+        "width": 8,
+        "layers": 1,
+        "heads": 2,
+        "max_source": 32,
+        "max_target": 16,
+    }
+    torch.manual_seed(0)
+    model = ProductTransformer(**config)
+    checkpoint = tmp_path / "best.pt"
+    torch.save(
+        {"weights": model.state_dict(), "tokens": list(vocab.tokens), "config": config, "epoch": 1},
+        checkpoint,
+    )
+    (tmp_path / "condition_model.joblib").write_bytes(b"fake")
+    candidates = [
+        {"smiles": "CCO", "raw": "CCO", "valid": True, "fragments": 1},
+        {"smiles": "CC=O", "raw": "CC=O", "valid": True, "fragments": 1},
+    ]
+    monkeypatch.setattr(
+        retro,
+        "generate_candidates",
+        lambda *args, **kwargs: (
+            vocab.encode("CC(=O)O"),
+            candidates,
+            [vocab.encode("CCO"), vocab.encode("CC=O")],
+        ),
+    )
+    monkeypatch.setattr(retro, "sequence_mean_logprob", lambda *args, **kwargs: -0.1)
+    monkeypatch.setattr(condition_retro, "load_condition_bundle", lambda path: {"fake": True})
+    monkeypatch.setattr(
+        condition_retro,
+        "predict_conditions",
+        lambda bundle, product, reactants, top_k=3: {
+            "solvents": [{"smiles": reactants, "probability": 0.7}],
+            "reagents_catalysts": [],
+            "temperature_c": 25.0,
+            "time_hours": 2.0,
+            "note": "fake",
+        },
+    )
+    args = SimpleNamespace(
+        checkpoint=checkpoint,
+        device="cpu",
+        input="CC(=O)O",
+        beam_size=2,
+        ood_detector=None,
+        refusal_policy=None,
+        condition_model=None,
+    )
+    retro.predict(args)
+    output = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    assert [candidate["smiles"] for candidate in output["candidates"]] == ["CCO", "CC=O"]
+    assert output["candidates"][0]["conditions"]["solvents"][0]["smiles"] == "CCO"
+    assert output["candidates"][1]["conditions"]["solvents"][0]["smiles"] == "CC=O"
+    assert output["conditions"] == output["candidates"][0]["conditions"]
+
+
 def test_temporal_split_groups_by_release_year(tmp_path):
     from chem_ai.datasets.temporal_split import build_temporal_split
 
@@ -594,3 +660,86 @@ def test_retrosynthesis_templates_cover_ester_and_amide_hydrolysis():
     assert amides[0]["reactants"] == "CC(=O)O.Nc1ccc(O)cc1"
     assert template_candidates("O=C1CCCCCO1") == []
     assert template_candidates("not-a-smiles") == []
+
+
+def test_chembl_molecule_dataset_builder(tmp_path):
+    import gzip
+
+    from chem_ai.datasets.molecules import build_molecule_dataset
+
+    ord_dir = tmp_path / "ord"
+    ord_dir.mkdir()
+    (ord_dir / "validation.jsonl").write_text(
+        json.dumps({"input": "CC", "product": "CCC"}) + "\n",
+        encoding="utf-8",
+    )
+    chemreps = tmp_path / "chemreps.txt.gz"
+    with gzip.open(chemreps, "wt", encoding="utf-8") as file:
+        file.write("chembl_id\tcanonical_smiles\tstandard_inchi\tstandard_inchi_key\n")
+        file.write("CHEMBL1\tCCO\tx\ty\n")
+        file.write("CHEMBL2\tOCC\tx\ty\n")
+        file.write("CHEMBL3\tnot-a-smiles\tx\ty\n")
+        file.write("CHEMBL4\t" + "C" * 20 + "\tx\ty\n")
+        file.write("CHEMBL5\tCC\tx\ty\n")
+        file.write("CHEMBL6\tCCN\tx\ty\n")
+    output = tmp_path / "molecules"
+    manifest = build_molecule_dataset(
+        chemreps,
+        output,
+        max_length=10,
+        seed=42,
+        exclude_dir=ord_dir,
+    )
+    assert manifest["unique_molecules"] == 2
+    assert manifest["rejections"]["duplicate_smiles"] == 1
+    assert manifest["rejections"]["invalid_smiles"] == 1
+    assert manifest["rejections"]["over_length"] == 1
+    assert manifest["rejections"]["excluded_eval_molecule"] == 1
+    assert sum(manifest["splits"][split]["count"] for split in SPLITS) == 2
+
+
+def test_uspto_lowe_parser_filters_and_normalizes():
+    from chem_ai.datasets.uspto_lowe import parse_uspto_line
+
+    line = "[CH3:1][C:2](=[O:3])[OH:4].[CH3:5][OH:6]>CCO>[CH3:1][C:2](=[O:3])[O:5][CH3:6]\tus0123456\t001\t2001\t\t\n"
+    reason, row = parse_uspto_line(line, 2, "sample.rsmi", "uspto-grants", 128, 192, 4)
+    assert reason is None
+    assert row["input"] == "COC(C)=O"
+    assert row["product"] == "CC(=O)O.CO"
+    assert row["group_id"] == "patent:US0123456"
+    assert row["source_records"][0]["patent"] == "US0123456"
+
+    assert (
+        parse_uspto_line("bad\tUS1\t001\t2001\t\t\n", 2, "x.rsmi", "d", 128, 192, 4)[0] == "malformed_reaction_smiles"
+    )
+    assert (
+        parse_uspto_line(
+            "CC(=O)O>CC(=O)O>CC(=O)O.Oc1ccccc1\tUS1\t001\t2001\t\t\n",
+            2,
+            "x.rsmi",
+            "d",
+            128,
+            192,
+            4,
+        )[0]
+        == "ambiguous_product"
+    )
+    assert (
+        parse_uspto_line("O.O>N>CC(=O)Oc1ccccc1\tUS1\t001\t2001\t\t\n", 2, "x.rsmi", "d", 128, 192, 4)[0]
+        == "no_organic_reactant"
+    )
+    assert (
+        parse_uspto_line(
+            "CCO.CCN.CCC.CCCC.CC>N>CC(=O)Oc1ccccc1\tUS1\t001\t2001\t\t\n",
+            2,
+            "x.rsmi",
+            "d",
+            128,
+            192,
+            4,
+        )[0]
+        == "too_many_reactants"
+    )
+    assert (
+        parse_uspto_line("CCO>N>CCO\tUS1\t001\t2001\t\t\n", 2, "x.rsmi", "d", 128, 192, 4)[0] == "product_in_reactants"
+    )

@@ -149,13 +149,24 @@ def predict(args):
         if "input_product_in_reactants" not in decision["reasons"]:
             decision["reasons"].append("input_product_in_reactants")
         decision["refused"] = True
-    conditions = None
     condition_path = args.condition_model or Path(args.checkpoint).parent / "condition_model.joblib"
-    if condition_path.exists() and valid and top is not None:
+    condition_bundle = None
+    condition_predictor = None
+    if condition_path.exists():
         from chem_ai.training.condition_retro import load_condition_bundle, predict_conditions
 
         condition_bundle = load_condition_bundle(condition_path)
-        conditions = predict_conditions(condition_bundle, source_smiles, top["smiles"], top_k=3)
+        condition_predictor = predict_conditions
+    for candidate in candidates:
+        candidate["conditions"] = None
+        if condition_predictor is not None and candidate.get("valid") and candidate.get("smiles"):
+            candidate["conditions"] = condition_predictor(
+                condition_bundle,
+                source_smiles,
+                candidate["smiles"],
+                top_k=3,
+            )
+    conditions = top["conditions"] if top is not None else None
     output = {
         "input_product": source_smiles,
         "reactants": top["smiles"] if valid else None,

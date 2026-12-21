@@ -55,9 +55,10 @@ sources:
       - reaction_smiles
     records: 1.49 GB compressed archive set; record count requires ingestion
     license: unknown
-    usage_tier: blocked_pending_license_review
-    status: downloaded_pending_license_review
+    usage_tier: local_training_owner_confirmed
+    status: downloaded_verified_checksum
     last_downloaded_utc: "2026-12-17"
+    owner_confirmation_utc: "2026-12-20"
     download_manifest: metadata/uspto-lowe-figshare-5104873.json
     compressed_files:
       - name: 1976_Sep2016_USPTOgrants_smiles.7z
@@ -70,7 +71,7 @@ sources:
         bytes: 691094961
       - name: cml_xsd.zip
         bytes: 2043
-    notes: Raw files downloaded to data/raw/uspto and verified by size and MD5 (see manifest). Figshare metadata still returns no license identifier or URL; do not use for training or redistribute until the uploader or article license is verified.
+    notes: Raw files downloaded to data/raw/uspto and verified by size and MD5 (see manifest). Figshare metadata still returns no license identifier or URL; the project owner confirmed local research use on 2026-12-20. Redistribution of the raw data or derived artifacts still requires license review.
   chembl:
     name: ChEMBL
     website: https://www.ebi.ac.uk/chembl/

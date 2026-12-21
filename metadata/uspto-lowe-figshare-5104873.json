@@ -7,13 +7,13 @@
   "license": {
     "name": null,
     "url": null,
-    "status": "unknown_pending_review"
+    "status": "unknown_owner_confirmed_local_use"
   },
-  "usage_tier": "blocked_pending_license_review",
-  "training_status": "prohibited_until_license_verified",
+  "usage_tier": "local_training_owner_confirmed",
+  "training_status": "used_for_local_research_at_owner_direction",
   "downloaded_at_utc": "2026-12-17T13:56:42.731167+00:00",
   "local_dir": "data\\raw\\uspto",
-  "status": "downloaded_pending_license_review",
+  "status": "downloaded_verified_checksum",
   "files": [
     {
       "name": "1976_Sep2016_USPTOgrants_smiles.7z",
@@ -67,5 +67,6 @@
     }
   ],
   "total_bytes": 1494665893,
-  "notes": "Raw archives downloaded and verified by size/MD5. Figshare metadata still returns no license name or URL; do not use for training or redistribute until license is verified."
+  "notes": "Raw archives downloaded and verified by size/MD5. Figshare metadata still returns no license name or URL; the project owner confirmed local research use on 2026-12-20. Redistribution of raw data or derived artifacts still requires license review.",
+  "owner_confirmation_utc": "2026-12-20"
 }
